@@ -30,6 +30,9 @@ and help them add their first real page. They read and click; you do the typing.
   "`git status` shows which files changed since the last save."
 - **This hub is for an internal network** (a company LAN or one person's computer). Say so
   in step 1 and again in step 7.
+- **The hub only reads from the ERP.** Any connection to the company's business system
+  (ERP, accounting, MRP) is a read-only login or API user; the hub never writes there.
+  See [docs/erp-connections.md](docs/erp-connections.md).
 
 ## How to work with the person
 
@@ -94,7 +97,7 @@ You can usually tell the operating system yourself; confirm it in step 1.
 clean", and the person can see the repository on github.com under their own account,
 marked Private.
 
-## Step 1 — Three questions
+## Step 1 — Four questions
 
 Ask these in **one** message:
 
@@ -103,16 +106,31 @@ Ask these in **one** message:
    goes on every page; the website is where you will look for the logo and colours.
 3. Is this your own computer for trying things out (a dev box), or a server that other
    people will open from their computers?
+4. Which ERP or business system holds your orders, inventory and production (the name on
+   its login screen is enough), does it run on a server at the company or is it hosted by
+   the vendor, and who looks after it (your IT person, an outside IT company, the
+   vendor's partner)? "Don't know" is a fine answer to any part.
 
 Tell them in the same message: "This hub is meant for your internal network (your office
 network or this computer), not the public internet."
 
-What the answers decide: the install guide (step 2); the logo and colours (step 5); and,
-for a shared server, a proper name such as `hub.internal`, a firewall opening and HTTPS
-(install guide and step 7). A dev box simply uses `http://localhost/`.
+What the answers decide: the install guide (step 2); the logo and colours (step 5); for a
+shared server, a proper name such as `hub.internal`, a firewall opening and HTTPS (install
+guide and step 7); and the ERP card to use (step 8). A dev box simply uses
+`http://localhost/`.
 
-**Checkpoint:** you have repeated the three answers back in one line and the person has
-said they are right.
+**Then, before step 2,** open [docs/erp-connections.md](docs/erp-connections.md), find the
+card for their ERP (or the "Unknown or custom system" card), and give the person two
+things in one message: the plain-words summary of how the hub would read from that ERP
+(direct read-only login, a reporting copy, or the vendor's web API, and whether that
+usually costs anything), and the "Questions for IT" list from section 2 with the card's
+details filled in, ready to send. Say: "Everything the hub does with your ERP is
+read-only. Send this to whoever looks after the system now; the answer can take days and
+we do not need it until step 8." If they said "don't know" to the ERP name, the first
+question for IT is simply what the system and its database are.
+
+**Checkpoint:** you have repeated the four answers back in one line, the person has said
+they are right, and they have the IT questions to send.
 
 ## Step 2 — Install the web server, PHP and the database
 
@@ -292,7 +310,7 @@ are happy with it. Commit and push (`handoff step 5: branding`).
 5. Ask what data they want to see first and where it lives: another MySQL/MariaDB database,
    SQL Server, an ODBC source, CSV files, or a web service (REST). Then follow
    [docs/building-pages.md](docs/building-pages.md) to make that page from the same
-   skeleton.
+   skeleton. If the answer is "the ERP", that is step 8: finish step 7 first.
 
 **Checkpoint:** the person clicks **Hello** in the rail and sees the table; viewing as the
 test user without the grant shows "Not allowed". Commit and push
@@ -343,11 +361,40 @@ network. Do not expose it to the internet without a separate hardening pass."
 network opens the hub at its name (with a padlock if HTTPS is on). Commit and push
 (`handoff step 7: checklist`).
 
+## Step 8 — The first ERP pages (read-only)
+
+Start this when IT has answered the questions from step 1. Until then the person can
+build pages on their own data (step 6) and the hub is complete without this step.
+
+1. Reread the ERP's card in [docs/erp-connections.md](docs/erp-connections.md) and match
+   it to IT's answers: which path (direct read-only login, reporting copy, web API), the
+   server or address, the port, and the account. The password or API key is typed by the
+   person into `includes/secrets.php` (for example `ERP_HOST`, `ERP_DB`, `ERP_USER`,
+   `ERP_PASS`), never into the chat.
+2. Install the driver the card names (`pdo_sqlsrv` + ODBC Driver 18, `pdo_odbc` and a
+   System DSN, `pdo_pgsql`, or nothing for MySQL and REST) following the matching section
+   of [docs/building-pages.md](docs/building-pages.md#connecting-your-own-data). Ask the
+   person to have IT open the one port from the hub machine if the connection is refused.
+3. Write `includes/erp.php`: it reads the secrets, opens the connection once, and returns
+   `$erp`. Prove it with a throwaway script that lists the tables (or the API's metadata)
+   and prints five rows of the order table; delete the script afterwards.
+4. Check three rows against a screen in the ERP with the person before trusting a table
+   name: the card's names are starting points, and every site has customisations.
+5. Build the four pages in section 5 of the ERP guide, one at a time, each with its menu
+   row and grant, in this order: open sales orders, production schedule, shipments, sales
+   by month (the last one from a hub table that a scheduled script refreshes nightly).
+   Every query is `SELECT` only, filtered and limited; the hub never writes to the ERP.
+
+**Checkpoint:** the person opens **Open Orders** in the rail and the numbers match what
+the ERP shows for the same order; `grep -ri "insert\|update\|delete" includes/erp.php`
+finds nothing. Commit and push (`handoff step 8: ERP read-only`).
+
 ---
 
 ## After the handoff
 
 - New pages: [docs/building-pages.md](docs/building-pages.md).
+- Reading from the ERP, and what to ask IT: [docs/erp-connections.md](docs/erp-connections.md).
 - PDF, OCR, image and Office-file tools: [docs/tools.md](docs/tools.md).
 - Git for the person: [docs/git-basics.md](docs/git-basics.md).
 - Why the kit is built the way it is: [docs/design-notes.md](docs/design-notes.md).

@@ -135,7 +135,7 @@ hub-starter/
   bin/gate.php               CLI only: the publish gate (see Anonymity)
   manifest.json  sw.js       installable-app manifest; a service worker that caches icons only
   tests/                     PHPUnit: unit tests, plus integration tests against a scratch database
-  docs/                      install guides, tools, building pages, git basics, these notes
+  docs/                      install guides, tools, building pages, ERP connections, git basics, these notes
 ```
 
 ### HANDOFF.md (the contract with the recipient's Claude)
@@ -145,9 +145,13 @@ In order, each step with a checkpoint the recipient can see:
 0. Get the code: GitHub account → "Use this template" → private repository → clone to
    this machine (per `docs/git-basics.md`). From here on, after every numbered step,
    Claude commits and pushes with a one-line message, so the recipient's GitHub is a backup.
-1. Ask three things up front: the operating system, the **company name and website
-   address** (for the logo and colours; "none" is fine), and whether this is a personal
-   dev box or a shared server (decides `localhost` versus a host name + HTTPS).
+1. Ask four things up front: the operating system, the **company name and website
+   address** (for the logo and colours; "none" is fine), whether this is a personal
+   dev box or a shared server (decides `localhost` versus a host name + HTTPS), and
+   **which ERP they run, where it is hosted and who looks after it**. Claude then hands
+   over the matching card from `docs/erp-connections.md` and a filled-in list of
+   questions for IT, so the (slow) request for read-only access runs while the (fast)
+   install proceeds.
 2. Install the stack per `docs/install-<os>.md`. Checkpoint: the "Database not reachable"
    card in the browser and `bin/doctor.php` green apart from the database.
 3. Create the database and its user, apply `sql/schema.sql` then `sql/seed.sql`.
@@ -163,6 +167,10 @@ In order, each step with a checkpoint the recipient can see:
    data source they have (MySQL, SQL Server, ODBC, CSV, REST) to scaffold their first real page.
 7. A checklist before anyone else connects: no default database password, `secrets.php`
    not world-readable, HTTPS if shared, no `phpinfo` page left behind.
+8. The first ERP pages, read-only, once IT has answered: one `includes/erp.php`, a
+   proven connection, then open orders, production schedule, shipments and sales by
+   month. The hub never writes to the ERP; that is a separate project with the vendor's
+   posting rules.
 
 Rules written into HANDOFF.md for the recipient's Claude: never put secrets in tracked
 files (`includes/secrets.php` and `uploads/` are gitignored from day one); never guess a

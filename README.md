@@ -26,6 +26,7 @@ blocks given in [docs/install-linux.md](docs/install-linux.md#nginx-instead-of-a
 - [docs/install-windows.md](docs/install-windows.md) — Apache, PHP and MariaDB on Windows
 - [docs/install-linux.md](docs/install-linux.md) — the same on Ubuntu 24.04
 - [docs/building-pages.md](docs/building-pages.md) — making pages, menus, grants, connecting your data
+- [docs/erp-connections.md](docs/erp-connections.md) — reading from your ERP: questions for IT, read-only access, starting tables per system
 - [docs/tools.md](docs/tools.md) — free PDF, OCR, image and Office tools, called from PHP
 - [docs/git-basics.md](docs/git-basics.md) — GitHub and git in plain words
 - [docs/design-notes.md](docs/design-notes.md) — why the kit is built this way
