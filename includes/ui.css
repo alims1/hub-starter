@@ -1,0 +1,113 @@
+/*
+ * Shared UI primitives — auto-loaded by header.php on every page.
+ *
+ * Use these classes for new pages instead of hand-rolling modals, overlays
+ * and search-result lists per page.
+ */
+
+/* --- Modal overlay + box --- */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+}
+.modal-overlay.visible { display: flex; }
+.modal-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    width: 90%;
+    max-width: 400px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+.modal-title {
+    font-size: 1.1em;
+    font-weight: 700;
+    color: #1e3a5f;
+    margin-bottom: 16px;
+}
+.modal-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.95em;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+}
+.modal-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+.modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+/* --- Search box with optional left icon --- */
+.search-box {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 400px;
+}
+.search-box input {
+    width: 100%;
+    padding: 8px 12px 8px 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 16px; /* prevents iOS auto-zoom */
+    box-sizing: border-box;
+}
+.search-box input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+.search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+
+/* --- Autocomplete dropdown (anchored under .search-box) --- */
+.autocomplete-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 50;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    display: none;
+}
+.autocomplete-results.visible { display: block; }
+.ac-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.88em;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.ac-item:hover,
+.ac-item.selected { background: #eff6ff; }
+.ac-item-code { font-weight: 600; color: #1e3a5f; }
+.ac-item-desc { color: #64748b; margin-left: 8px; }

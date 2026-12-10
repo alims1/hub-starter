@@ -1,0 +1,545 @@
+/* v2 shell + base, scoped to html[data-ui="v2"]. Reads tokens from theme.css. */
+html[data-ui="v2"] body{
+  background:var(--ds-bg); color:var(--ds-text); font-family:var(--ds-font-sans);
+  margin:0; -webkit-font-smoothing:antialiased;
+}
+html[data-ui="v2"] h1,html[data-ui="v2"] h2,html[data-ui="v2"] h3{font-family:var(--ds-font-head);}
+
+/* shell grid: rail + content */
+html[data-ui="v2"] .ds-shell{display:grid; grid-template-columns:248px 1fr; min-height:100vh;}
+html[data-ui="v2"] .ds-rail{background:var(--ds-rail-bg); color:var(--ds-rail-fg); position:sticky; top:0; height:100vh;
+  display:flex; flex-direction:column; border-right:1px solid var(--ds-rail-border); overflow:hidden;}
+html[data-ui="v2"] .ds-rail-brand{display:flex; align-items:center; gap:10px; padding:16px; border-bottom:1px solid var(--ds-rail-border);}
+html[data-ui="v2"] .ds-rail-mark{width:30px; height:30px; flex:0 0 30px; display:grid; place-items:center; color:var(--ds-accent);
+  background:rgba(62,156,190,.12); border:1px solid var(--ds-rail-border); border-radius:7px;}
+html[data-ui="v2"] .ds-rail-name{font-family:var(--ds-font-head); font-weight:600; color:var(--ds-rail-fg-strong); font-size:16px; letter-spacing:.02em;}
+html[data-ui="v2"] .ds-rail-sub{font-size:10px; color:var(--ds-rail-group); letter-spacing:.14em; text-transform:uppercase;}
+html[data-ui="v2"] .ds-rail-nav{flex:1; overflow-y:auto; padding:8px 10px;}
+html[data-ui="v2"] .ds-rail-group{font-family:var(--ds-font-head); font-size:13px; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--ds-rail-fg-strong); padding:14px 10px 6px; font-weight:700;
+  display:flex; align-items:center; gap:6px; width:100%; background:none; border:none; cursor:pointer; text-align:left;}
+html[data-ui="v2"] .ds-rail-group:hover{color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-rail-group-static,html[data-ui="v2"] .ds-rail-group-static:hover{cursor:default; color:var(--ds-rail-group);}
+html[data-ui="v2"] .ds-rail-group .ds-chev{width:11px; height:11px; flex:0 0 11px; margin-left:auto; opacity:.8; transition:transform .15s ease;}
+html[data-ui="v2"] .ds-rail-section.ds-collapsed .ds-rail-items{display:none;}
+html[data-ui="v2"] .ds-rail-section.ds-collapsed .ds-chev{transform:rotate(-90deg);}
+
+/* thin rail scrollbar */
+html[data-ui="v2"] .ds-rail-nav{scrollbar-width:thin; scrollbar-color:var(--ds-rail-border) transparent;}
+html[data-ui="v2"] .ds-rail-nav::-webkit-scrollbar{width:6px;}
+html[data-ui="v2"] .ds-rail-nav::-webkit-scrollbar-thumb{background:var(--ds-rail-border); border-radius:3px;}
+html[data-ui="v2"] .ds-rail-nav::-webkit-scrollbar-track{background:transparent;}
+
+/* brand collapse control */
+html[data-ui="v2"] .ds-rail-mark{cursor:pointer;}
+html[data-ui="v2"] .ds-rail-brandtext{flex:1; min-width:0;}
+html[data-ui="v2"] .ds-rail-collapse{background:none; border:none; color:var(--ds-rail-fg); cursor:pointer; padding:4px; border-radius:5px; opacity:.7; flex:0 0 auto;}
+html[data-ui="v2"] .ds-rail-collapse:hover{opacity:1; background:rgba(255,255,255,.06); color:var(--ds-rail-fg-strong);}
+
+/* collapse-to-icons (desktop only) */
+@media (min-width: 821px) and (min-height: 601px){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini{grid-template-columns:64px 1fr;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-name,
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-sub,
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-collapse,
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-item .ds-rail-lbl{display:none;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-brand{justify-content:center; padding:16px 8px;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-item{justify-content:flex-start; padding:9px 0 9px 10px; gap:0;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-item.active::before{left:0;}
+  /* The collapsed rail mirrors the pinned-open rail row for row: Favorites open, each group
+     open or closed exactly as it is there (dsToggleGroup's .ds-collapsed), same 40px heading
+     box (14px + the 20px line the pinned-open heading has + 6px). Collapsed, a heading is a thin divider (Favorites: its
+     star) that cannot be clicked; the hover peek puts the real heading -- text, chevron,
+     click-to-open -- into that same box, so nothing below it moves. font-size:0 hides the
+     text (the "Quick" heading is a bare text node, not a span); the peek sets it back. */
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-group{box-sizing:border-box; height:40px; line-height:20px; padding:14px 12px 6px; margin:0;
+    display:flex; align-items:center; justify-content:center; gap:0; font-size:0; white-space:nowrap; overflow:hidden; pointer-events:none;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-group .ds-chev{display:none;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-group::before{content:""; flex:1; height:1px; background:var(--ds-rail-border);}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-fav-section .ds-rail-group::before{display:none;}
+}
+html[data-ui="v2"] .ds-rail-item{display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:7px;
+  color:var(--ds-rail-fg); text-decoration:none; font-size:13.5px; font-weight:500; position:relative; margin-bottom:1px;}
+html[data-ui="v2"] .ds-rail-item svg{width:18px; height:18px; flex:0 0 18px;}
+html[data-ui="v2"] .ds-rail-ico{width:20px; height:20px; flex:0 0 20px; display:grid; place-items:center;
+  font-family:var(--ds-font-head); font-size:11px; font-weight:600; color:var(--ds-rail-fg);
+  border:1px solid var(--ds-rail-border); border-radius:5px;}
+html[data-ui="v2"] .ds-rail-item.active .ds-rail-ico{border-color:var(--ds-rail-active-fg); color:var(--ds-rail-active-fg);}
+html[data-ui="v2"] .ds-rail-ico-svg{border:none; color:var(--ds-rail-fg);}
+html[data-ui="v2"] .ds-rail-ico-svg svg{width:19px; height:19px;}
+html[data-ui="v2"] .ds-rail-item:hover .ds-rail-ico-svg{color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-rail-item.active .ds-rail-ico-svg{color:var(--ds-rail-active-fg);}
+html[data-ui="v2"] .ds-rail-item:hover{background:rgba(255,255,255,.05); color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-rail-item.active{background:var(--ds-rail-active-bg); color:var(--ds-rail-active-fg);}
+html[data-ui="v2"] .ds-rail-item.active::before{content:""; position:absolute; left:-10px; top:6px; bottom:6px; width:3px;
+  border-radius:0 3px 3px 0; background:var(--ds-accent);}
+
+/* favorites star + section */
+html[data-ui="v2"] .ds-rail-item{padding-right:26px;}
+html[data-ui="v2"] .ds-star{position:absolute; right:5px; top:50%; transform:translateY(-50%); background:none; border:none;
+  padding:2px; cursor:pointer; color:var(--ds-rail-fg); opacity:0; display:flex; line-height:0; border-radius:4px;}
+html[data-ui="v2"] .ds-star svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7;}
+html[data-ui="v2"] .ds-rail-item:hover .ds-star{opacity:.5;}
+html[data-ui="v2"] .ds-star:hover{opacity:1; color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-star.on{opacity:1; color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-star.on svg{fill:currentColor; stroke:none;}
+html[data-ui="v2"] .ds-fav-section .ds-fav-mark{width:12px; height:12px; flex:0 0 12px; opacity:.9; color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-fav-section{border-bottom:1px solid var(--ds-rail-border); padding-bottom:6px; margin-bottom:4px;}
+html[data-ui="v2"] .ds-fav-empty{font-size:11px; color:var(--ds-rail-group); padding:2px 12px 9px; line-height:1.45;}
+html[data-ui="v2"] .ds-fav-section .ds-rail-item[draggable="true"]{cursor:grab;}
+html[data-ui="v2"] .ds-fav-section .ds-rail-item.ds-dragging{opacity:.4; cursor:grabbing;}
+@media (min-width: 821px) and (min-height: 601px){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-star{display:none;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-item{padding-right:0;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-fav-empty{display:none;}
+}
+
+/* open-count badge (rail.php railCountBadge: an item's count after its label, a group's the sum of its items';
+   a page fills $GLOBALS['dsRailCounts']). Hidden on the icons-only rail; the peek shows it again. */
+html[data-ui="v2"] .ds-rail-count{flex:0 0 auto; box-sizing:border-box; min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  background:var(--block-bd); color:#fff; font-family:var(--ds-font-head); font-size:10.5px; font-weight:600; line-height:18px;
+  letter-spacing:0; text-align:center; text-transform:none;}
+html[data-ui="v2"] .ds-rail-item .ds-rail-count,
+html[data-ui="v2"] .ds-rail-group .ds-rail-count{margin-left:auto;}
+html[data-ui="v2"] .ds-rail-group .ds-rail-count + .ds-chev{margin-left:0;}
+@media (min-width: 821px) and (min-height: 601px){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-count{display:none;}
+}
+@media (min-width: 821px) and (min-height: 601px) and (hover: hover) and (pointer: fine){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-count{display:inline-block;}
+}
+
+/* hover-to-peek: with the rail collapsed (ds-rail-mini) on a mouse-driven desktop, resting the
+   pointer on it slides the full-width rail OVER the page -- the content column never reflows.
+   Every row keeps the exact height and icon position it has when collapsed (the same 9px/10px
+   offsets, and a 20px label line so the row never grows), so the icon under the cursor stays
+   put and its label appears beside it; section headings reuse the collapsed rail's 40px slot
+   (divider -> the pinned-open heading, chevron and all) and the brand text stays hidden, for
+   the same reason. Groups open and close here exactly as in the pinned-open rail, and the
+   collapsed rail follows (an opened group's icons stay showing after the peek closes).
+   Touch screens (kiosks, tablets) never match the hover/pointer queries. footer.php sets
+   .ds-rail-peek with a short enter/leave delay. z-index 30 sits above the sticky top bar (10)
+   and below the drawer scrim/menu search (39/200). */
+@media (min-width: 821px) and (min-height: 601px) and (hover: hover) and (pointer: fine){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail{width:64px; transition:width .15s ease, box-shadow .15s ease;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail{width:248px; z-index:30; box-shadow:12px 0 32px rgba(0,0,0,.35);}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-item,
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-subgroup{gap:11px; padding:9px 30px 9px 10px;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-item .ds-rail-lbl,
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-subgroup .ds-rail-lbl{display:block; line-height:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-subchev{display:block;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-star{display:flex;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-group{justify-content:flex-start; gap:6px; padding:14px 10px 6px; font-size:13px; pointer-events:auto;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-group::before{display:none;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-group .ds-chev{display:block;}
+  html[data-ui="v2"] .ds-shell.ds-rail-mini.ds-rail-peek .ds-rail-subitems{margin-left:19px; padding-left:11px; border-left:1px solid var(--ds-rail-border);}
+}
+@media (prefers-reduced-motion: reduce){
+  html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail{transition:none;}
+}
+
+/* content column */
+html[data-ui="v2"] .ds-content{display:flex; flex-direction:column; min-width:0;}
+html[data-ui="v2"] .ds-topbar{height:54px; background:var(--ds-surface); border-bottom:1px solid var(--ds-border);
+  display:flex; align-items:center; gap:14px; padding:0 22px; position:sticky; top:0; z-index:10;}
+html[data-ui="v2"] .ds-topbar-spacer{flex:1;}
+html[data-ui="v2"] .ds-iconbtn{background:var(--ds-surface-2); border:1px solid var(--ds-border); color:var(--ds-text-muted);
+  width:34px; height:34px; border-radius:7px; cursor:pointer; display:grid; place-items:center; text-decoration:none;}
+html[data-ui="v2"] .ds-iconbtn:hover{color:var(--ds-text); border-color:var(--ds-border-strong);}
+html[data-ui="v2"] .ds-user{display:flex; align-items:center; gap:9px; font-size:13px; color:var(--ds-text-muted); text-decoration:none;}
+html[data-ui="v2"] .ds-avatar{width:30px; height:30px; border-radius:50%; background:var(--ds-accent); color:var(--ds-accent-fg);
+  display:grid; place-items:center; font-family:var(--ds-font-head); font-weight:600; font-size:13px;}
+html[data-ui="v2"] .ds-logout{background:var(--block-bg); color:var(--block-fg); border:1px solid var(--block-bd);
+  font-family:var(--ds-font-head); font-weight:600; font-size:12.5px; padding:7px 13px; border-radius:7px; cursor:pointer;}
+html[data-ui="v2"] .ds-lang{display:inline-flex; align-items:center; gap:4px; font-family:var(--ds-font-head); font-weight:600; font-size:12px; letter-spacing:.04em; color:var(--ds-text-faint); text-decoration:none; border:1px solid var(--ds-border); border-radius:7px; padding:6px 9px;}
+html[data-ui="v2"] .ds-lang:hover{border-color:var(--ds-border-strong); color:var(--ds-text-muted);}
+html[data-ui="v2"] .ds-lang .on{color:var(--ds-accent);}
+html[data-ui="v2"] .ds-lang .sep{opacity:.45;}
+html[data-ui="v2"] .ds-impersonate{font-family:var(--ds-font-sans); font-size:12.5px; color:var(--ds-text); background:var(--ds-surface-2); border:1px solid var(--ds-border); border-radius:7px; padding:6px 9px; max-width:150px; cursor:pointer;}
+html[data-ui="v2"] .ds-impersonate:hover{border-color:var(--ds-border-strong);}
+html[data-ui="v2"] .ui2-main{padding:0;}
+
+/* preview banner */
+html[data-ui="v2"] .ds-preview{background:var(--risk-bg); color:var(--risk-fg); border-bottom:1px solid var(--risk-bd);
+  font-family:var(--ds-font-head); font-weight:600; font-size:12.5px; letter-spacing:.04em;
+  display:flex; align-items:center; justify-content:center; gap:12px; padding:6px 12px;}
+html[data-ui="v2"] .ds-preview a{color:var(--risk-fg); text-decoration:underline;}
+
+/* ===== mobile/cramped: rail -> full-screen push drawer ===== */
+html[data-ui="v2"] .ds-shell{ --ds-drawer-w:264px; --ds-edge-zone:24px; }
+html[data-ui="v2"] .ds-hamburger{display:none; background:var(--ds-surface-2); border:1px solid var(--ds-border);
+  color:var(--ds-text); width:34px; height:34px; border-radius:7px; cursor:pointer; place-items:center;}
+html[data-ui="v2"] .ds-overlay{display:none; position:fixed; inset:0; background:var(--ds-scrim-soft); z-index:39;}
+
+@media (max-width: 820px), (max-height: 600px) and (orientation: landscape){
+  html[data-ui="v2"] .ds-shell{ grid-template-columns:1fr; overflow-x:clip; }
+  html[data-ui="v2"] .ds-rail{
+    position:fixed; top:0; left:0; height:100dvh; width:var(--ds-drawer-w); z-index:40;
+    transform:translateX(-100%); transition:transform .24s ease; will-change:transform;
+    box-shadow:var(--ds-shadow-modal);
+  }
+  html[data-ui="v2"] .ds-content{ transition:transform .24s ease; will-change:transform; }
+  html[data-ui="v2"] .ds-shell.ds-drawer-open .ds-rail{ transform:translateX(0); }
+  html[data-ui="v2"] .ds-shell.ds-drawer-open .ds-content{ transform:translateX(var(--ds-drawer-w)); }
+  html[data-ui="v2"] .ds-shell.ds-drawer-open .ds-overlay{ display:block; }
+  html[data-ui="v2"] .ds-hamburger{ display:grid; }
+  html[data-ui="v2"] .ds-lang, html[data-ui="v2"] .ds-impersonate{ display:none; }
+  html[data-ui="v2"] .ds-shell.ds-swiping .ds-rail,
+  html[data-ui="v2"] .ds-shell.ds-swiping .ds-content{ transition:none; }
+}
+
+html[data-ui="v2"].ds-drawer-locked{ overflow:hidden; }
+html[data-ui="v2"].ds-drawer-locked body{ position:fixed; width:100%; overflow:hidden; }
+
+@media (prefers-reduced-motion: reduce){
+  html[data-ui="v2"] .ds-rail, html[data-ui="v2"] .ds-content{ transition:none; }
+}
+
+/* ===== Global base theming for un-themed pages =====
+   Maps the common Tailwind utilities to tokens so plain shell pages follow
+   light/dark with no per-page work. No !important: page-specific v2 overrides
+   (loaded later) and inline styles still win; this only beats bare utilities. */
+html[data-ui="v2"] .bg-white{ background-color:var(--ds-surface); }
+html[data-ui="v2"] .bg-gray-50,html[data-ui="v2"] .bg-gray-100,html[data-ui="v2"] .bg-slate-50,html[data-ui="v2"] .bg-slate-100,html[data-ui="v2"] .bg-gray-200{ background-color:var(--ds-surface-2); }
+html[data-ui="v2"] .text-gray-900,html[data-ui="v2"] .text-gray-800,html[data-ui="v2"] .text-slate-900,html[data-ui="v2"] .text-slate-800,html[data-ui="v2"] .text-black{ color:var(--ds-text); }
+html[data-ui="v2"] .text-gray-700,html[data-ui="v2"] .text-gray-600,html[data-ui="v2"] .text-gray-500,html[data-ui="v2"] .text-slate-700,html[data-ui="v2"] .text-slate-600,html[data-ui="v2"] .text-slate-500{ color:var(--ds-text-muted); }
+html[data-ui="v2"] .text-gray-400,html[data-ui="v2"] .text-gray-300,html[data-ui="v2"] .text-slate-400{ color:var(--ds-text-faint); }
+html[data-ui="v2"] .border,html[data-ui="v2"] .border-t,html[data-ui="v2"] .border-b,html[data-ui="v2"] .border-gray-100,html[data-ui="v2"] .border-gray-200,html[data-ui="v2"] .border-gray-300,html[data-ui="v2"] .border-slate-200{ border-color:var(--ds-border); }
+html[data-ui="v2"] .divide-gray-100>:not([hidden])~:not([hidden]),html[data-ui="v2"] .divide-gray-200>:not([hidden])~:not([hidden]){ border-color:var(--ds-border); }
+html[data-ui="v2"] .shadow,html[data-ui="v2"] .shadow-sm,html[data-ui="v2"] .shadow-md,html[data-ui="v2"] .shadow-lg,html[data-ui="v2"] .shadow-xl,html[data-ui="v2"] .shadow-2xl{ box-shadow:var(--ds-shadow); }
+html[data-ui="v2"] .bg-primary{ background-color:var(--ds-accent); }
+html[data-ui="v2"] .text-primary{ color:var(--ds-accent); }
+html[data-ui="v2"] .hover\:bg-primary-dark:hover{ background-color:var(--ds-accent-hover); }
+/* Light-shade hover utilities (hover:bg-*-50/100, hover:bg-white) are row/option
+   mouseover highlights designed for white pages — under the dark theme they flash
+   a near-white row beneath light text (unreadable). Remap the whole family to
+   --ds-hover: brightens subtly on dark,
+   darkens subtly on light. Solid 200+ shades (real button fills) stay untouched. */
+html[data-ui="v2"] .hover\:bg-white:hover,
+html[data-ui="v2"] .hover\:bg-gray-50:hover,html[data-ui="v2"] .hover\:bg-gray-100:hover,
+html[data-ui="v2"] .hover\:bg-slate-50:hover,html[data-ui="v2"] .hover\:bg-slate-100:hover,
+html[data-ui="v2"] .hover\:bg-blue-50:hover,html[data-ui="v2"] .hover\:bg-blue-100:hover,
+html[data-ui="v2"] .hover\:bg-sky-50:hover,html[data-ui="v2"] .hover\:bg-sky-100:hover,
+html[data-ui="v2"] .hover\:bg-indigo-50:hover,html[data-ui="v2"] .hover\:bg-indigo-100:hover,
+html[data-ui="v2"] .hover\:bg-emerald-50:hover,html[data-ui="v2"] .hover\:bg-emerald-100:hover,
+html[data-ui="v2"] .hover\:bg-green-50:hover,html[data-ui="v2"] .hover\:bg-green-100:hover,
+html[data-ui="v2"] .hover\:bg-amber-50:hover,html[data-ui="v2"] .hover\:bg-amber-100:hover,
+html[data-ui="v2"] .hover\:bg-yellow-50:hover,html[data-ui="v2"] .hover\:bg-yellow-100:hover,
+html[data-ui="v2"] .hover\:bg-orange-50:hover,html[data-ui="v2"] .hover\:bg-orange-100:hover,
+html[data-ui="v2"] .hover\:bg-red-50:hover,html[data-ui="v2"] .hover\:bg-red-100:hover,
+html[data-ui="v2"] .hover\:bg-rose-50:hover,html[data-ui="v2"] .hover\:bg-rose-100:hover,
+html[data-ui="v2"] .hover\:bg-purple-50:hover,html[data-ui="v2"] .hover\:bg-purple-100:hover,
+html[data-ui="v2"] .hover\:bg-violet-50:hover,html[data-ui="v2"] .hover\:bg-violet-100:hover,
+html[data-ui="v2"] .hover\:bg-pink-50:hover,html[data-ui="v2"] .hover\:bg-pink-100:hover,
+html[data-ui="v2"] .hover\:bg-teal-50:hover,html[data-ui="v2"] .hover\:bg-teal-100:hover,
+html[data-ui="v2"] .hover\:bg-cyan-50:hover,html[data-ui="v2"] .hover\:bg-cyan-100:hover{
+  background-color:var(--ds-hover);
+}
+html[data-ui="v2"] .bg-green-50,html[data-ui="v2"] .bg-green-100,html[data-ui="v2"] .bg-emerald-50,html[data-ui="v2"] .bg-emerald-100{ background-color:var(--go-bg); }
+html[data-ui="v2"] .text-green-800,html[data-ui="v2"] .text-green-700,html[data-ui="v2"] .text-green-600,html[data-ui="v2"] .text-emerald-700{ color:var(--go-fg); }
+html[data-ui="v2"] .bg-red-50,html[data-ui="v2"] .bg-red-100,html[data-ui="v2"] .bg-rose-50,html[data-ui="v2"] .bg-rose-100{ background-color:var(--block-bg); }
+html[data-ui="v2"] .text-red-800,html[data-ui="v2"] .text-red-700,html[data-ui="v2"] .text-red-600,html[data-ui="v2"] .text-rose-700{ color:var(--block-fg); }
+html[data-ui="v2"] .bg-yellow-50,html[data-ui="v2"] .bg-yellow-100,html[data-ui="v2"] .bg-amber-50,html[data-ui="v2"] .bg-amber-100{ background-color:var(--risk-bg); }
+html[data-ui="v2"] .text-yellow-800,html[data-ui="v2"] .text-yellow-700,html[data-ui="v2"] .text-amber-800,html[data-ui="v2"] .text-amber-700{ color:var(--risk-fg); }
+html[data-ui="v2"] .bg-blue-50,html[data-ui="v2"] .bg-blue-100,html[data-ui="v2"] .bg-indigo-50,html[data-ui="v2"] .bg-indigo-100,html[data-ui="v2"] .bg-sky-50,html[data-ui="v2"] .bg-sky-100{ background-color:var(--ds-accent-soft); }
+html[data-ui="v2"] .text-blue-800,html[data-ui="v2"] .text-blue-700,html[data-ui="v2"] .text-blue-600,html[data-ui="v2"] .text-indigo-700,html[data-ui="v2"] .text-indigo-600,html[data-ui="v2"] .text-sky-700{ color:var(--ds-accent); }
+html[data-ui="v2"] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),
+html[data-ui="v2"] select,html[data-ui="v2"] textarea{ background-color:var(--ds-surface); color:var(--ds-text); border-color:var(--ds-border); }
+html[data-ui="v2"] input::placeholder,html[data-ui="v2"] textarea::placeholder{ color:var(--ds-text-faint); }
+html[data-ui="v2"] table th{ color:var(--ds-text-muted); }
+html[data-ui="v2"] hr{ border-color:var(--ds-border); }
+
+/* ===== ds-jsx-* : markers for light surfaces built in JS or with inline style= =====
+   Add one of these classes to such an element so it follows the theme; they are
+   scoped and use !important to beat the inline style=. */
+html[data-ui="v2"] .ds-jsx-surface{ background:var(--ds-surface)!important; border-color:var(--ds-border)!important; }
+html[data-ui="v2"] .ds-jsx-sunken{ background:var(--ds-surface-2)!important; border-color:var(--ds-border)!important; }
+html[data-ui="v2"] .ds-jsx-input{ background:var(--ds-surface)!important; color:var(--ds-text)!important; border-color:var(--ds-border)!important; }
+html[data-ui="v2"] .ds-jsx-go{ background:var(--go-bg)!important; border-color:var(--go-bd)!important; color:var(--go-fg)!important; }
+html[data-ui="v2"] .ds-jsx-block{ background:var(--block-bg)!important; border-color:var(--block-bd)!important; color:var(--block-fg)!important; }
+html[data-ui="v2"] .ds-jsx-risk{ background:var(--risk-bg)!important; border-color:var(--risk-bd)!important; color:var(--risk-fg)!important; }
+html[data-ui="v2"] .ds-jsx-info{ background:var(--info-bg)!important; border-color:var(--info-bd)!important; color:var(--info-fg)!important; }
+/* Extra tint for a timeline or tag that needs a fourth colour. text-purple-700
+   is the one family remapped nowhere above, and remapping it globally is unsafe:
+   bg-purple-50 is unmapped too, so the pages pairing them would go
+   pale-on-pale. --ox-* is a full semantic family already defined for both
+   themes in theme.css and claimed by nothing else. */
+html[data-ui="v2"] .ds-jsx-ox{ color:var(--ox-fg)!important; }
+/* A fifth tint, same pattern as .ds-jsx-ox: text-teal-700 is remapped nowhere
+   above, and every remapped family is taken or means something (rose ->
+   --block-fg reads as an error; blue, indigo, sky -> --ds-accent). --tkt-fg is
+   defined for both themes in theme.css. */
+html[data-ui="v2"] .ds-jsx-tkt{ color:var(--tkt-fg)!important; }
+/* On the accent surface. bg-primary remaps to --ds-accent, which is DARK in v2
+   light and LIGHT in v2 dark -- so a baked-in text-white is 3.13:1 on the dark
+   theme. --ds-accent-fg is the token defined for exactly this pairing. */
+html[data-ui="v2"] .ds-jsx-on-accent{ color:var(--ds-accent-fg)!important; }
+html[data-ui="v2"] .ds-jsx-text{ color:var(--ds-text)!important; }
+html[data-ui="v2"] .ds-jsx-muted{ color:var(--ds-text-muted)!important; }
+html[data-ui="v2"] .ds-jsx-faint{ color:var(--ds-text-faint)!important; }
+
+/* ===== Brand marks: the small mark in the rail, the logo in the topbar ===== */
+html[data-ui="v2"] .ds-rail-mark .ds-rail-logo{ width:24px; height:24px; display:block; }
+html[data-ui="v2"] a.ds-rail-brandtext{ text-decoration:none; color:inherit; cursor:pointer; }
+html[data-ui="v2"] a.ds-rail-brandtext:hover .ds-rail-name{ color:var(--ds-rail-fg-strong, #fff); }
+/* The topbar logo links home; it holds an <img> of img/logo.svg (or .png), scaled to the bar. */
+html[data-ui="v2"] .ds-topbar-logo{
+  display:flex; align-items:center; flex:0 0 auto; max-width:230px; height:24px; margin-left:6px;
+}
+html[data-ui="v2"] .ds-topbar-logo img{ display:block; height:100%; width:auto; max-width:100%; object-fit:contain; }
+
+/* ===== slim top bar in cramped mode: only hamburger + wordmark remain ===== */
+@media (max-width: 820px), (max-height: 600px) and (orientation: landscape){
+  html[data-ui="v2"] .ds-topbar{ height:46px; gap:10px; padding:0 12px;
+    padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); }
+  html[data-ui="v2"] .ds-topbar-logo{ max-width:150px; margin-left:2px; }
+  /* controls move into the drawer footer — hide their top-bar copies */
+  html[data-ui="v2"] .ds-topbar > .ds-iconbtn,
+  html[data-ui="v2"] .ds-user,
+  html[data-ui="v2"] .ds-topbar > form{ display:none; }
+}
+
+/* ===== drawer footer: top-bar controls folded into the rail (cramped only) ===== */
+html[data-ui="v2"] .ds-rail-foot{ display:none; }
+@media (max-width: 820px), (max-height: 600px) and (orientation: landscape){
+  html[data-ui="v2"] .ds-rail-foot{ display:flex; flex-direction:column; gap:9px; flex:0 0 auto;
+    border-top:1px solid var(--ds-rail-border); padding:12px;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  html[data-ui="v2"] .ds-foot-id{ display:flex; align-items:center; gap:10px; }
+  html[data-ui="v2"] .ds-foot-user{ display:flex; align-items:center; gap:9px; flex:1; min-width:0;
+    color:var(--ds-rail-fg-strong); text-decoration:none; font-size:13.5px; }
+  html[data-ui="v2"] .ds-foot-uid{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  html[data-ui="v2"] .ds-foot-bell{ position:relative; display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; flex:0 0 34px; color:var(--ds-rail-fg); text-decoration:none;
+    border:1px solid var(--ds-rail-border); border-radius:7px; }
+  html[data-ui="v2"] .ds-foot-row{ display:flex; gap:9px; }
+  html[data-ui="v2"] .ds-foot-btn{ flex:1; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    font-family:var(--ds-font-head); font-weight:600; font-size:12.5px; letter-spacing:.03em;
+    color:var(--ds-rail-fg); text-decoration:none; border:1px solid var(--ds-rail-border); border-radius:7px; padding:9px 8px; }
+  html[data-ui="v2"] .ds-foot-btn .on{ color:var(--ds-accent); }
+  html[data-ui="v2"] .ds-foot-btn .sep{ opacity:.4; }
+  html[data-ui="v2"] .ds-foot-imp{ width:100%; max-width:none; background:rgba(255,255,255,.04);
+    color:var(--ds-rail-fg); border:1px solid var(--ds-rail-border); border-radius:7px; padding:9px 8px; }
+  html[data-ui="v2"] .ds-foot-logout{ margin:2px 0 0; }
+  html[data-ui="v2"] .ds-foot-logout .ds-logout{ width:100%; }
+}
+
+/* ---- rail: third level (nested accordion) --------------------------------
+   A level-2 row that has children becomes a sub-group toggle instead of a
+   link. Distinct class names on purpose: .ds-collapsed and .ds-chev are
+   DESCENDANT selectors, so reusing them would let an outer group's state
+   rotate an inner chevron and hide an inner list. */
+html[data-ui="v2"] .ds-rail-subgroup{display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:7px;
+  color:var(--ds-rail-fg); font-size:13.5px; font-weight:500; width:100%; background:none; border:none;
+  cursor:pointer; text-align:left; font-family:inherit; margin-bottom:1px;}
+html[data-ui="v2"] .ds-rail-subgroup:hover{background:rgba(255,255,255,.05); color:var(--ds-rail-fg-strong);}
+html[data-ui="v2"] .ds-rail-subgroup .ds-rail-lbl{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+html[data-ui="v2"] .ds-subchev{width:11px; height:11px; flex:0 0 11px; opacity:.8; transition:transform .15s ease;}
+html[data-ui="v2"] .ds-rail-subsection.ds-subcollapsed .ds-rail-subitems{display:none;}
+html[data-ui="v2"] .ds-rail-subsection.ds-subcollapsed .ds-subchev{transform:rotate(-90deg);}
+/* the spine is what says these belong to the row above -- 248px of rail has no
+   room for a wider indent, and .ds-rail-lbl has no truncation of its own */
+html[data-ui="v2"] .ds-rail-subitems{margin-left:19px; padding-left:11px; border-left:1px solid var(--ds-rail-border);}
+html[data-ui="v2"] .ds-rail-subitems .ds-rail-lbl{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+/* mini rail is icons-only; it follows .ds-subcollapsed like the pinned-open rail and only
+   drops the indent (the peek restores it). Keep these AFTER the .ds-subcollapsed pair. */
+html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-subgroup{justify-content:flex-start; padding:9px 0 9px 10px; gap:0;}
+html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-subgroup .ds-rail-lbl,
+html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-subchev{display:none;}
+html[data-ui="v2"] .ds-shell.ds-rail-mini .ds-rail-subitems{margin-left:0; padding-left:0; border-left:none;}
+
+/* ---- menu search -------------------------------------------------------
+   Trigger sits in the top bar; the overlay is body-level so nothing clips it.
+   Focus rings are drawn with box-shadow on purpose: header.php sets
+   `input:focus,button:focus{outline:none; ring:2px}` and `ring` is not a CSS
+   property, so there is no outline anywhere in this app to inherit. */
+html[data-ui="v2"] .ds-search-trigger{display:flex; align-items:center; gap:8px; height:34px;
+  padding:0 10px; margin-left:6px; flex:0 1 210px; min-width:0; border-radius:8px; cursor:pointer;
+  background:var(--ds-surface-2); border:1px solid var(--ds-border);
+  color:var(--ds-text-muted); font-family:inherit; font-size:13px; text-align:left;}
+html[data-ui="v2"] .ds-search-trigger:hover{color:var(--ds-text); border-color:var(--ds-border-strong);}
+html[data-ui="v2"] .ds-search-trigger:focus-visible{box-shadow:0 0 0 2px var(--ds-accent);}
+html[data-ui="v2"] .ds-search-trigger svg{width:15px; height:15px; flex:0 0 15px; opacity:.85;}
+html[data-ui="v2"] .ds-search-trigger-lbl{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+html[data-ui="v2"] .ds-search-kbd{font-family:var(--ds-font-mono,ui-monospace,monospace); font-size:10px; letter-spacing:.04em;
+  padding:2px 5px; border-radius:4px; border:1px solid var(--ds-border); opacity:.75; white-space:nowrap;}
+
+html[data-ui="v2"] .ds-search-overlay{position:fixed; inset:0; z-index:200; display:flex;
+  align-items:flex-start; justify-content:center; padding:10vh 16px 16px;}
+html[data-ui="v2"] .ds-search-overlay[hidden]{display:none;}
+html[data-ui="v2"] .ds-search-backdrop{position:absolute; inset:0; background:var(--ds-scrim); backdrop-filter:blur(2px);}
+html[data-ui="v2"] .ds-search-box{position:relative; width:min(620px,100%); max-height:70vh; display:flex; flex-direction:column;
+  background:var(--ds-surface); color:var(--ds-text); border:1px solid var(--ds-border);
+  border-radius:12px; box-shadow:0 24px 64px -16px rgba(0,0,0,.5); overflow:hidden;}
+html[data-ui="v2"] .ds-search-field{display:flex; align-items:center; gap:10px; padding:12px 14px;
+  border-bottom:1px solid var(--ds-border);}
+html[data-ui="v2"] .ds-search-field svg{width:17px; height:17px; flex:0 0 17px; opacity:.55;}
+html[data-ui="v2"] .ds-search-field input{flex:1; min-width:0; border:none; background:none; font-size:15.5px;
+  font-family:inherit; color:inherit; padding:2px 0;}
+html[data-ui="v2"] .ds-search-esc{font-size:11px; padding:3px 7px; border-radius:5px; cursor:pointer;
+  border:1px solid var(--ds-border); background:none; color:inherit; opacity:.7; font-family:inherit;}
+html[data-ui="v2"] .ds-search-esc:hover{opacity:1;}
+/* header.php sets outline:none app-wide (its `ring:2px` is not a CSS property),
+   so every focusable here must draw its own indicator. */
+html[data-ui="v2"] .ds-search-esc:focus-visible{opacity:1; box-shadow:0 0 0 2px var(--ds-accent);}
+html[data-ui="v2"] .ds-search-field input:focus{box-shadow:none;}
+
+html[data-ui="v2"] .ds-search-results{overflow-y:auto; padding:6px;}
+html[data-ui="v2"] .ds-search-heading{font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+  opacity:.55; padding:8px 10px 4px;}
+html[data-ui="v2"] .ds-search-row{display:flex; align-items:baseline; gap:10px; padding:9px 10px; border-radius:7px;
+  text-decoration:none; color:inherit; min-height:38px;}
+html[data-ui="v2"] .ds-search-row.on{background:var(--ds-accent-soft);}
+html[data-ui="v2"] .ds-search-row-t{font-size:14px; font-weight:500; flex:0 1 auto; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+html[data-ui="v2"] .ds-search-row-p{font-size:11.5px; opacity:.6; margin-left:auto; padding-left:10px;
+  flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+html[data-ui="v2"] .ds-search-empty{padding:22px 12px; text-align:center; opacity:.6; font-size:13.5px;}
+html[data-ui="v2"] .ds-search-foot{display:flex; gap:16px; padding:8px 14px; font-size:11px; opacity:.6;
+  border-top:1px solid var(--ds-border);}
+html[data-ui="v2"] .ds-search-foot kbd{font-family:var(--ds-font-mono,ui-monospace,monospace); font-size:10px;
+  border:1px solid var(--ds-border); border-radius:3px; padding:1px 4px; margin-right:3px;}
+html[data-ui="v2"] body.ds-search-open{overflow:hidden;}
+
+/* Cramped: the trigger collapses to its magnifier, the box fills the screen. */
+@media (max-width: 820px), (max-height: 600px) and (orientation: landscape){
+  html[data-ui="v2"] .ds-search-trigger{min-width:0; padding:0 9px; margin-left:2px;}
+  html[data-ui="v2"] .ds-search-trigger-lbl,
+  html[data-ui="v2"] .ds-search-kbd{display:none;}
+  html[data-ui="v2"] .ds-search-overlay{padding:0;}
+  html[data-ui="v2"] .ds-search-box{width:100%; max-height:100%; height:100dvh; border-radius:0; border:none;}
+  html[data-ui="v2"] .ds-search-results{flex:1;}
+}
+@media (prefers-reduced-motion: reduce){
+  html[data-ui="v2"] .ds-search-backdrop{backdrop-filter:none;}
+}
+
+
+/* ===================================================================
+   SIGN-IN (logged out, $useV2Login)
+
+   The one screen every user sees first. No rail and no topbar here —
+   there is no menu to show without a session — so the page IS the card.
+
+   Everything reads the same --ds-* tokens as the rest of v2, so it
+   follows light/dark with no second palette. Logged out there is no
+   account preference, so the mode is 'auto' and the head script in
+   header.php resolves it from the device before first paint.
+   =================================================================== */
+html[data-ui="v2"] .ds-auth{
+  min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:20px;
+  padding:32px 20px calc(32px + env(safe-area-inset-bottom));
+  background:var(--ds-bg);
+}
+/* index.php wraps all page content in a .max-w-7xl.mx-auto block. The sign-in
+   page is a single centred column, so that wrapper is flattened here rather
+   than special-cased in the markup. */
+html[data-ui="v2"] .ds-auth > div{
+  width:100%; display:flex; flex-direction:column; align-items:center; gap:20px;
+}
+html[data-ui="v2"] .ds-auth-brand{
+  display:flex; flex-direction:column; align-items:center; gap:7px;
+}
+/* The sign-in card's logo: holds an <img> of img/logo.svg (or .png), centred. */
+html[data-ui="v2"] .ds-auth-wordmark{
+  display:flex; justify-content:center; align-items:center; max-width:min(250px, 70vw); height:40px;
+}
+html[data-ui="v2"] .ds-auth-wordmark img{ display:block; height:100%; width:auto; max-width:100%; object-fit:contain; }
+html[data-ui="v2"] .ds-auth-sub{
+  font-family:var(--ds-font-head); font-size:11px; font-weight:600;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--ds-text-faint);
+}
+
+html[data-ui="v2"] .ds-auth-card{
+  width:100%; max-width:380px; box-sizing:border-box;
+  background:var(--ds-surface); border:1px solid var(--ds-border);
+  border-radius:calc(var(--ds-radius) + 4px); box-shadow:var(--ds-shadow);
+  padding:28px 28px 24px;
+}
+html[data-ui="v2"] .ds-auth-title{
+  font-family:var(--ds-font-head); font-size:22px; font-weight:700;
+  color:var(--ds-text); margin:0 0 4px; letter-spacing:.01em;
+}
+html[data-ui="v2"] .ds-auth-lede{
+  font-size:13px; color:var(--ds-text-muted); margin:0 0 20px; line-height:1.45;
+}
+
+/* A single-sign-on button, if you add one: the larger, raised target on the
+   card, above the password fold. */
+html[data-ui="v2"] .ds-auth-sso{
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  width:100%; box-sizing:border-box; min-height:48px; padding:13px 16px;
+  background:var(--ds-surface-2); color:var(--ds-text);
+  border:1px solid var(--ds-border-strong); border-radius:var(--ds-radius);
+  box-shadow:var(--ds-shadow);
+  font-family:var(--ds-font-sans); font-size:15px; font-weight:600;
+  text-decoration:none; transition:background .12s, border-color .12s;
+}
+html[data-ui="v2"] .ds-auth-sso:hover{ background:var(--ds-hover); border-color:var(--ds-accent); }
+
+/* A small secondary link under the sign-on button ("Use a different account"). */
+html[data-ui="v2"] .ds-auth-alt{
+  display:block; margin-top:10px; text-align:center;
+  font-size:12.5px; color:var(--ds-text-muted); text-decoration:none;
+}
+html[data-ui="v2"] .ds-auth-alt:hover{ color:var(--ds-accent); text-decoration:underline; }
+
+html[data-ui="v2"] .ds-auth-or{
+  display:flex; align-items:center; gap:12px; margin:18px 0;
+  font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ds-text-faint);
+}
+html[data-ui="v2"] .ds-auth-or::before,
+html[data-ui="v2"] .ds-auth-or::after{
+  content:""; flex:1; height:1px; background:var(--ds-border);
+}
+
+html[data-ui="v2"] .ds-auth-form{ display:flex; flex-direction:column; }
+html[data-ui="v2"] .ds-auth-label{
+  font-size:12px; font-weight:600; color:var(--ds-text-muted);
+  margin-bottom:5px; letter-spacing:.01em;
+}
+html[data-ui="v2"] .ds-auth-input{
+  width:100%; box-sizing:border-box; padding:10px 12px; margin-bottom:14px;
+  background:var(--ds-surface); color:var(--ds-text);
+  border:1px solid var(--ds-border-strong); border-radius:var(--ds-radius);
+  font-family:var(--ds-font-sans);
+  /* 16px: anything smaller makes iOS Safari zoom the page on focus, and this
+     is the one field pair every phone user has to type into. */
+  font-size:16px;
+}
+html[data-ui="v2"] .ds-auth-input:focus{
+  outline:none; border-color:var(--ds-accent);
+  box-shadow:0 0 0 3px var(--ds-accent-soft);
+}
+html[data-ui="v2"] .ds-auth-submit{
+  margin-top:4px; padding:11px 16px; width:100%;
+  background:var(--ds-accent); color:var(--ds-accent-fg);
+  border:1px solid var(--ds-accent); border-radius:var(--ds-radius);
+  font-family:var(--ds-font-sans); font-size:14px; font-weight:600; cursor:pointer;
+  transition:background .12s;
+}
+html[data-ui="v2"] .ds-auth-submit:hover{ background:var(--ds-accent-hover); border-color:var(--ds-accent-hover); }
+
+html[data-ui="v2"] .ds-auth-link{
+  display:block; margin-top:16px; text-align:center;
+  font-size:12.5px; color:var(--ds-text-muted); text-decoration:none;
+}
+html[data-ui="v2"] .ds-auth-link:hover{ color:var(--ds-accent); text-decoration:underline; }
+
+html[data-ui="v2"] .ds-auth-foot{
+  margin:0; font-size:11.5px; color:var(--ds-text-faint);
+}
+
+/* Keyboard users must be able to see where they are. */
+html[data-ui="v2"] .ds-auth-sso:focus-visible,
+html[data-ui="v2"] .ds-auth-alt:focus-visible,
+html[data-ui="v2"] .ds-auth-submit:focus-visible,
+html[data-ui="v2"] .ds-auth-link:focus-visible{
+  outline:2px solid var(--ds-accent); outline-offset:2px;
+}
+
+@media (max-width: 480px){
+  html[data-ui="v2"] .ds-auth{ justify-content:flex-start; padding-top:48px; }
+  html[data-ui="v2"] .ds-auth-card{ padding:22px 20px 20px; }
+}

@@ -1,0 +1,53 @@
+/* "Instrument" design tokens. Scoped to html[data-ui="v2"].
+   Re-brand by changing --ds-accent / --ds-accent-hover / --ds-accent-soft (and the
+   rail colours) in both the light block and the dark block below. */
+html[data-ui="v2"]{
+  --ds-bg:#e7ecef; --ds-surface:#fcfdfe; --ds-surface-2:#eef2f4; --ds-surface-sunken:#f4f7f8;
+  --ds-overlay:#fcfdfe; --ds-border:#cad4da; --ds-border-strong:#b3bfc7;
+  /* --ds-overlay is the SURFACE of an overlaid panel (identical to --ds-surface).
+     The dimming backdrop BEHIND a modal is a scrim and must stay translucent —
+     painting a backdrop with --ds-overlay walls off the entire page.
+       --ds-scrim      = modal / dialog / full-screen dimmer. Light .5 matches the
+                         rgba(0,0,0,.5) every v1 modal backdrop already used.
+       --ds-scrim-soft = lighter dimmer for transient surfaces (nav drawer, popovers). */
+  --ds-scrim:rgba(8,16,22,.5); --ds-scrim-soft:rgba(8,16,22,.28);
+  --ds-text:#14202a; --ds-text-muted:#46555f; --ds-text-faint:#7c8a94;
+  --ds-accent:#0f4c66; --ds-accent-hover:#16607e; --ds-accent-fg:#ffffff; --ds-accent-soft:#e1ecf0;
+  --ds-rail-bg:#0b2a39; --ds-rail-fg:#7b9dad; --ds-rail-fg-strong:#eaf2f6;
+  --ds-rail-active-bg:rgba(26,110,140,.26); --ds-rail-active-fg:#ffffff;
+  --ds-rail-border:#1c475c; --ds-rail-group:#5e8295;
+  --go-fg:#136b34;  --go-bg:#e6f6ec;  --go-bd:#3fa468;
+  --risk-fg:#8a5300;--risk-bg:#fff3df;--risk-bd:#e3a13a;
+  --block-fg:#b3261e;--block-bg:#fdecea;--block-bd:#dd564c;
+  --info-fg:#41474f;--info-bg:#eef0f2;--info-bd:#c1c6cd;
+  --ox-fg:#6a2c38;  --ox-bg:#f0e4e6;  --ox-bd:#a96b76;
+  --tkt-fg:#0f6b66;
+  --ds-font-head:"Saira Semi Condensed",system-ui,sans-serif;
+  --ds-font-sans:"Inter",system-ui,sans-serif;
+  --ds-font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --ds-radius:8px;
+  --ds-shadow:0 1px 2px rgba(12,32,42,.05),0 1px 3px rgba(12,32,42,.04);
+  /* --ds-shadow is a 1-3px CARD lift and shows nothing over a scrim. A modal or
+     dialog panel needs --ds-shadow-modal (deliberately not redefined for dark:
+     a black drop shadow reads on both themes). */
+  --ds-shadow-modal:0 18px 50px rgba(0,0,0,.45);
+  /* universal mouseover highlight: darkens subtly on light surfaces */
+  --ds-hover:rgba(20,32,42,.06);
+}
+html[data-ui="v2"][data-theme="dark"]{
+  --ds-bg:#0b1419; --ds-surface:#111e25; --ds-surface-2:#18272f; --ds-surface-sunken:#0e171c;
+  --ds-overlay:#18272f; --ds-border:#233640; --ds-border-strong:#324a56;
+  --ds-scrim:rgba(2,7,10,.62); --ds-scrim-soft:rgba(2,7,10,.45);
+  --ds-text:#dce7ec; --ds-text-muted:#93a8b2; --ds-text-faint:#6a7e89;
+  --ds-accent:#3e9cbe; --ds-accent-hover:#58b2d2; --ds-accent-fg:#07151b; --ds-accent-soft:#122a37;
+  --ds-rail-bg:#0a232f; --ds-rail-active-bg:rgba(62,156,190,.22); --ds-rail-border:#163a4c;
+  --go-fg:#74e09a;  --go-bg:#0f2a19;  --go-bd:#2f6b46;
+  --risk-fg:#ffce7a;--risk-bg:#36280d;--risk-bd:#7a5512;
+  --block-fg:#ff8a80;--block-bg:#3a1411;--block-bd:#8a3b34;
+  --info-fg:#aab2bd;--info-bg:#1b212a;--info-bd:#39414c;
+  --ox-fg:#e3a9b2;  --ox-bg:#2a181c;  --ox-bd:#7a3a45;
+  --tkt-fg:#6fd6cc;
+  --ds-shadow:0 1px 2px rgba(0,0,0,.30),0 1px 3px rgba(0,0,0,.25);
+  /* universal mouseover highlight: brightens subtly on dark surfaces */
+  --ds-hover:rgba(255,255,255,.07);
+}

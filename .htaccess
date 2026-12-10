@@ -1,0 +1,20 @@
+# Applies when Apache allows it (AllowOverride All, as the install guides set up).
+# These rules are Apache-only: on nginx, add the equivalent location blocks (see the install guides).
+# No folder listings.
+Options -Indexes
+
+# Backup and editor copies (secrets.php.bak, header.php~ ...) would be sent as plain text,
+# source and settings included: refuse them.
+<FilesMatch "\.(bak|orig|save|swp|old|dist)$|~$">
+    Require all denied
+</FilesMatch>
+
+# Folders and files that are part of the kit but are not web pages: answer 404.
+# The pattern is relative to this folder, so it also works when the hub lives in a
+# sub-folder (HUB_BASE). Needs mod_rewrite, which the install guides switch on.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.git|\.superpowers|tests|vendor|sql|composer\.(json|lock)|phpunit\.xml)(/|$) - [R=404,L]
+    # Nothing saved in uploads/ may run as PHP.
+    RewriteRule ^uploads/.*\.ph(p[0-9]?|tml|ar)$ - [NC,R=404,L]
+</IfModule>

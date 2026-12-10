@@ -1,0 +1,7 @@
+# Line endings: text files are stored with LF; Git converts them for each machine.
+* text=auto
+# Shell scripts keep LF everywhere, or Linux cannot run them.
+*.sh text eol=lf
+*.svg text
+*.png binary
+*.woff2 binary

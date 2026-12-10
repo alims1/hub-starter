@@ -1,0 +1,214 @@
+/*
+ * hub-grid — shared data-grid styling. Auto-loaded by header.php.
+ *
+ * Pairs with includes/hub_grid.php (renderer) and includes/hub-grid.js
+ * (behaviour).
+ *
+ * Base rules live at the top level; every v2 override is scoped to
+ * html[data-ui="v2"].
+ */
+
+/* ------------------------------------------------------------ shell */
+.hgrid-wrap { display: flex; flex-direction: column; gap: .75rem; }
+
+.hgrid-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+}
+.hgrid-toolbar .hgrid-spacer { flex: 1 1 auto; }
+
+.hgrid-count { font-size: .8125rem; color: #6b7280; white-space: nowrap; }
+
+.hgrid-search {
+    border: 1px solid #d1d5db; border-radius: .375rem;
+    padding: .375rem .625rem .375rem 2rem; font-size: .875rem; min-width: 16rem;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239ca3af' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z'/%3E%3C/svg%3E") no-repeat .5rem center / 1rem 1rem;
+}
+.hgrid-search:focus { outline: 2px solid #3b82f6; outline-offset: -1px; }
+
+.hgrid-btn {
+    border: 1px solid #d1d5db; background: #fff; border-radius: .375rem;
+    padding: .375rem .75rem; font-size: .8125rem; cursor: pointer; white-space: nowrap;
+}
+.hgrid-btn:hover { background: #f9fafb; }
+.hgrid-btn[aria-pressed="true"] { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+
+/* ------------------------------------------------------------ table */
+.hgrid-scroll { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: .5rem; background: #fff; }
+table.hgrid { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .875rem; }
+
+table.hgrid thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #f9fafb; color: #374151;
+    text-align: left; font-weight: 600; white-space: nowrap;
+    padding: .5rem .75rem; border-bottom: 1px solid #e5e7eb;
+}
+table.hgrid thead th.hgrid-sortable { cursor: pointer; user-select: none; }
+table.hgrid thead th.hgrid-sortable:hover { background: #f3f4f6; }
+
+/* Sort indicator: always reserve the space so headers never shift on click. */
+.hgrid-sort-ind { display: inline-block; width: .75rem; margin-left: .25rem; opacity: .35; }
+th[data-sort-dir="asc"]  .hgrid-sort-ind::after { content: "\25B2"; }
+th[data-sort-dir="desc"] .hgrid-sort-ind::after { content: "\25BC"; }
+th[data-sort-dir="asc"]  .hgrid-sort-ind,
+th[data-sort-dir="desc"] .hgrid-sort-ind { opacity: 1; }
+th:not([data-sort-dir]) .hgrid-sort-ind::after { content: "\21C5"; }
+
+/* Per-column filter row */
+tr.hgrid-filters th { position: sticky; top: 2.25rem; z-index: 1; background: #fff; padding: .25rem .5rem; border-bottom: 1px solid #e5e7eb; }
+tr.hgrid-filters input {
+    width: 100%; border: 1px solid #e5e7eb; border-radius: .25rem;
+    padding: .25rem .375rem; font-size: .8125rem; font-weight: 400;
+}
+tr.hgrid-filters input:focus { outline: 1px solid #3b82f6; outline-offset: -1px; }
+
+table.hgrid tbody td { padding: .5rem .75rem; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+table.hgrid tbody tr:hover td { background: #f9fafb; }
+table.hgrid tbody tr:last-child td { border-bottom: 0; }
+
+/* Group headers */
+tr.hgrid-group td {
+    background: #f3f4f6; font-weight: 600; color: #374151;
+    padding: .375rem .75rem; cursor: pointer; user-select: none;
+    border-bottom: 1px solid #e5e7eb; border-top: 1px solid #e5e7eb;
+}
+tr.hgrid-group .hgrid-caret { display: inline-block; width: 1rem; transition: transform .12s; }
+tr.hgrid-group[data-collapsed="1"] .hgrid-caret { transform: rotate(-90deg); }
+tr.hgrid-group .hgrid-group-count { font-weight: 400; color: #6b7280; font-size: .8125rem; margin-left: .5rem; }
+
+/* Type badge — shows the setting's type without spending a whole column on it. */
+.hgrid-badge {
+    display: inline-block; padding: .0625rem .375rem; border-radius: .25rem;
+    font-size: .6875rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .02em; background: #e5e7eb; color: #4b5563; white-space: nowrap;
+}
+
+.hgrid-empty { padding: 2rem; text-align: center; color: #6b7280; font-size: .875rem; }
+
+/* Column chooser */
+.hgrid-cols { position: relative; }
+.hgrid-cols-menu {
+    position: absolute; right: 0; top: calc(100% + .25rem); z-index: 20;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: .375rem;
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1); padding: .5rem; min-width: 12rem;
+}
+.hgrid-cols-menu label { display: flex; align-items: center; gap: .5rem; padding: .25rem; font-size: .8125rem; cursor: pointer; }
+.hgrid-cols-menu label:hover { background: #f9fafb; }
+
+/* ------------------------------------------------- mobile */
+@media (max-width: 640px) {
+    .hgrid-search { min-width: 0; flex: 1 1 100%; }
+    table.hgrid { table-layout: fixed; width: 100%; }
+    table.hgrid thead th, table.hgrid tbody td { padding: .375rem .5rem; }
+    .hgrid-hide-sm { display: none !important; }
+}
+
+/* Detail panels do not print.
+   A printed page box is about 739 CSS px, which satisfies the max-width:768px block above,
+   so paper gets the mobile column set. But print layout fires no resize event, so the JS that
+   re-spans an open detail row never runs and its colspan stays at the desktop column count,
+   stranding close to half the page width.
+   A beforeprint hook cannot fix it -- at beforeprint the screen media query is still in force,
+   so recomputing the visible-cell count still returns the desktop number.
+   A detail panel is an interactive drill-down and has no business on paper anyway. Hiding it
+   restores the full page width: printed text extent returns to the no-panel control exactly. */
+@media print {
+    tr.hgrid-detail { display: none !important; }
+}
+
+/* ------------------------------------------------------------ v2 theme */
+html[data-ui="v2"] .hgrid-scroll {
+    border-color: var(--ds-border, #e5e7eb);
+    background: var(--ds-surface, #fff);
+    border-radius: var(--ds-radius, .5rem);
+}
+html[data-ui="v2"] table.hgrid thead th {
+    background: var(--ds-surface-2, #f9fafb);
+    color: var(--ds-text-muted, #374151);
+    border-bottom-color: var(--ds-border, #e5e7eb);
+}
+html[data-ui="v2"] table.hgrid tbody td { border-bottom-color: var(--ds-border, #f3f4f6); }
+html[data-ui="v2"] table.hgrid tbody tr:hover td { background: var(--ds-surface-2, #f9fafb); }
+html[data-ui="v2"] tr.hgrid-group td {
+    background: var(--ds-surface-2, #f3f4f6);
+    color: var(--ds-text, #374151);
+    border-color: var(--ds-border, #e5e7eb);
+}
+html[data-ui="v2"] .hgrid-btn,
+html[data-ui="v2"] tr.hgrid-filters input {
+    background: var(--ds-surface, #fff);
+    border-color: var(--ds-border, #d1d5db);
+    color: var(--ds-text, inherit);
+}
+/* background-color, not the shorthand: .hgrid-search carries the magnifier as
+   a background-image and a shorthand here silently erased it. */
+html[data-ui="v2"] .hgrid-search {
+    background-color: var(--ds-surface, #fff);
+    border-color: var(--ds-border, #d1d5db);
+    color: var(--ds-text, inherit);
+}
+html[data-ui="v2"] .hgrid-badge {
+    background: var(--ds-border, #e5e7eb);
+    color: var(--ds-text-muted, #4b5563);
+}
+
+/* ------------------------------------------------- expandable detail rows */
+/* Parent rows read as clickable; the caret in the first cell is the affordance
+   so no column is spent on a chevron. */
+table.hgrid tbody tr.hgrid-parent { cursor: pointer; }
+.hgrid-xcaret { display: inline-block; width: .75rem; color: #9ca3af; transition: transform .12s; }
+tr.hgrid-parent[data-expanded="1"] .hgrid-xcaret { transform: rotate(90deg); color: #4b5563; }
+tr.hgrid-parent[data-expanded="1"] > td { background: #eff6ff; }
+
+tr.hgrid-detail > td { background: #f9fafb; padding: .5rem .75rem .75rem 2rem; border-bottom: 1px solid #e5e7eb; }
+tr.hgrid-detail table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+tr.hgrid-detail th { text-align: left; font-weight: 600; color: #6b7280; padding: .25rem .5rem; border-bottom: 1px solid #e5e7eb; }
+tr.hgrid-detail td { padding: .25rem .5rem; border-bottom: 1px solid #f3f4f6; }
+
+/* ------------------------------------------------------------ totals row */
+table.hgrid tfoot td {
+    position: sticky; bottom: 0; z-index: 2;
+    background: #f9fafb; font-weight: 700;
+    padding: .5rem .75rem; border-top: 2px solid #e5e7eb;
+}
+table.hgrid tfoot td.hgrid-agg { text-align: right; font-variant-numeric: tabular-nums; }
+
+html[data-ui="v2"] tr.hgrid-detail > td { background: var(--ds-surface-2, #f9fafb); border-bottom-color: var(--ds-border, #e5e7eb); }
+html[data-ui="v2"] tr.hgrid-parent[data-expanded="1"] > td { background: var(--ds-accent-soft, #eff6ff); }
+html[data-ui="v2"] table.hgrid tfoot td { background: var(--ds-surface-2, #f9fafb); border-top-color: var(--ds-border, #e5e7eb); }
+
+/* Pieces the original v2 block never covered - each one was a hardcoded
+   light value sitting on a dark page in dark mode. */
+html[data-ui="v2"] table.hgrid thead th.hgrid-sortable:hover { background: var(--ds-hover); }
+html[data-ui="v2"] tr.hgrid-filters th {
+    background: var(--ds-surface); border-bottom-color: var(--ds-border);
+}
+html[data-ui="v2"] .hgrid-btn:hover { background: var(--ds-hover); }
+html[data-ui="v2"] .hgrid-btn[aria-pressed="true"] {
+    background: var(--ds-accent-soft); border-color: var(--ds-accent); color: var(--ds-accent);
+}
+html[data-ui="v2"] .hgrid-cols-menu {
+    background: var(--ds-overlay); border-color: var(--ds-border); color: var(--ds-text);
+}
+html[data-ui="v2"] .hgrid-cols-menu label:hover { background: var(--ds-hover); }
+html[data-ui="v2"] .hgrid-search { color: var(--ds-text); }
+html[data-ui="v2"] .hgrid-search::placeholder,
+html[data-ui="v2"] tr.hgrid-filters input::placeholder { color: var(--ds-text-faint); }
+html[data-ui="v2"] .hgrid-count,
+html[data-ui="v2"] .hgrid-detail-loading,
+html[data-ui="v2"] .hgrid-empty { color: var(--ds-text-muted); }
+html[data-ui="v2"] .hgrid-xcaret { color: var(--ds-text-faint); }
+html[data-ui="v2"] tr.hgrid-parent[data-expanded="1"] .hgrid-xcaret { color: var(--ds-accent); }
+html[data-ui="v2"] tr.hgrid-detail th {
+    color: var(--ds-text-muted); border-bottom-color: var(--ds-border);
+}
+html[data-ui="v2"] tr.hgrid-detail td { border-bottom-color: var(--ds-border); }
+/* The search icon is a baked-in SVG data URI with a white ground; drop the
+   white and keep the glyph so the field can take the theme surface. */
+html[data-ui="v2"] .hgrid-search { background-color: var(--ds-surface); }
+
+/* Lazy detail panel, before the page has filled it. */
+.hgrid-detail-loading {
+    padding: 0.75rem;
+    font-size: 0.75rem;
+    color: #6b7280;
+}

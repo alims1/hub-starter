@@ -1,0 +1,357 @@
+# HANDOFF — read this first (written for the Claude session)
+
+You are helping a person who is not a developer set up their company hub. Explain each command in one plain line the first time you use it. After each numbered step, commit and push.
+
+The person pasted this file into you. This repository is a finished PHP starter kit: sign-in,
+users, roles, menus, a left rail with search (Ctrl+K) and favourites, a blank branded
+dashboard and one example page. Your job is to get it running on their machine, brand it,
+and help them add their first real page. They read and click; you do the typing.
+
+## Standing rules (follow these for the whole session)
+
+- **Never put a secret in a tracked file.** Passwords, API keys and SMTP logins go in
+  `includes/secrets.php` only. `includes/secrets.php` and `uploads/` are in `.gitignore`
+  from day one; never remove those lines and never `git add -f` them.
+- **Never guess a menu `p_id`.** Add menu rows on the Menu Maintenance page
+  (Administration ▸ Menus) or with `menu_add_row()` in `includes/menu_add_lib.php`, which
+  picks the next free id. A guessed id that is taken changes who can see another page.
+- **Every page starts with `require_page_access`.** First line of a page:
+  `require_once __DIR__ . '/includes/require_page_access.inc.php';` (one `/..` per folder
+  level). See [docs/building-pages.md](docs/building-pages.md).
+- **Keep page CSS scoped.** Write it under `html[data-ui="v2"]` and use the `--ds-*`
+  variables from `includes/theme.css`, so it follows light/dark mode and the brand colours.
+- **No CDN tags.** No `<script>` or `<link>` that loads from the internet. Download the file
+  into `assets/lib/<name>/<version>/` and add a row to `assets/lib/SOURCES.md`. The hub must
+  keep working when the internet is down.
+- **Commit and push after each milestone** and whenever the person says something works.
+  Use a one-line message such as `handoff step 5: branding`. If `git status` shows nothing
+  to commit (steps 0–4 change only ignored files), say so and move on.
+- **Explain each git command in one plain line the first time** you use it, for example:
+  "`git status` shows which files changed since the last save."
+- **This hub is for an internal network** (a company LAN or one person's computer). Say so
+  in step 1 and again in step 7.
+
+## How to work with the person
+
+- Go one numbered step at a time. End each step by showing its **Checkpoint** and waiting
+  for the person to confirm before you start the next.
+- Use plain words. If you must use a technical term, add a few words saying what it is.
+- **Your shell cannot answer prompts.** Commands that wait for typing (`gh auth login`,
+  `mysql -u root -p`, `sudo …`, `php bin/seed_admin.php`) must be run by the person. Give
+  them the exact line to paste into their own terminal (PowerShell on Windows, Terminal on
+  Linux), say what it will ask, and wait for "done".
+- **Never ask for a password in the chat.** Passwords the person chooses (the database
+  root password, their sign-in password) are typed by them, in their terminal.
+- Some Windows steps need an administrator terminal (installing the Apache service,
+  changing the system PATH, editing the hosts file, opening the firewall). If yours is not
+  elevated, give the person the line for "PowerShell → Run as administrator".
+- Windows: Windows PowerShell 5.1 has no `<` input redirection and no `&&`. Use the forms
+  given in the docs, or run the lines one by one.
+- A program installed during this session (Git, gh, PHP, MariaDB) is not on your PATH
+  until Claude Code restarts; meanwhile call it by its full path (for example
+  `C:\php\php.exe`). A terminal the person opens afterwards already has it.
+- If a download page refuses your script, ask the person to download the file in their
+  browser and tell you where it was saved (usually the Downloads folder).
+- **Resuming in a new session:** read this file, then run `git log --oneline -10` and
+  `php bin/doctor.php`, ask the person what the browser shows at the hub's address (or
+  fetch it with `curl -s http://localhost/`; on Windows type `curl.exe`, because in
+  PowerShell 5.1 plain `curl` is a different command), and work out which step is next.
+  Ask the person before redoing anything.
+
+---
+
+## Step 0 — Get the code
+
+Follow [docs/git-basics.md](docs/git-basics.md). In short:
+
+1. The person, in their browser: sign in to GitHub (or create a free account), open the
+   hub-starter template page they were given, click **Use this template → Create a new
+   repository**, choose **Private**, give it a name (for example `hub`), and click
+   **Create repository**. Ask them for the `owner/name` it shows.
+2. Install Git and the GitHub CLI if missing (`git --version`, `gh --version` to check).
+   Windows: `winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements`
+   and the same with `--id GitHub.cli` (the two `--accept` flags stop winget waiting for a
+   "do you agree?" answer your shell cannot give). From a shell that is not elevated, each
+   install pops up a Windows permission (UAC) dialog: tell the person to click **Yes**.
+   Ubuntu: `sudo apt install git gh` (the person runs it: `sudo` asks for their password).
+3. The person runs `gh auth login` in their own terminal and answers: GitHub.com, HTTPS,
+   "Yes" to authenticate Git, "Login with a web browser".
+4. Set the name and e-mail that label each saved change (ask them which to use):
+   `git config --global user.name "Their Name"` and
+   `git config --global user.email "them@example.com"`.
+5. Clone (download the repository to this machine):
+   - Windows: `gh repo clone owner/name C:/inetpub/hub` (forward slashes work in both
+     PowerShell and Git Bash; in Git Bash a backslash path gets mangled)
+   - Linux: `sudo mkdir -p /var/www/hub && sudo chown $USER:$USER /var/www/hub` (the person
+     runs this line), then `gh repo clone owner/name /var/www/hub`
+6. If this session was started in a different folder, ask the person to close Claude Code,
+   open it again inside the clone folder (`cd C:/inetpub/hub` or `cd /var/www/hub`, then
+   `claude`), and say: "Continue HANDOFF.md from step 1."
+
+You can usually tell the operating system yourself; confirm it in step 1.
+
+**Checkpoint:** in the clone folder, `git status` says "nothing to commit, working tree
+clean", and the person can see the repository on github.com under their own account,
+marked Private.
+
+## Step 1 — Three questions
+
+Ask these in **one** message:
+
+1. Which operating system is this: Windows or Linux (Ubuntu)?
+2. What is the company name, and the company website address? ("none" is fine.) The name
+   goes on every page; the website is where you will look for the logo and colours.
+3. Is this your own computer for trying things out (a dev box), or a server that other
+   people will open from their computers?
+
+Tell them in the same message: "This hub is meant for your internal network (your office
+network or this computer), not the public internet."
+
+What the answers decide: the install guide (step 2); the logo and colours (step 5); and,
+for a shared server, a proper name such as `hub.internal`, a firewall opening and HTTPS
+(install guide and step 7). A dev box simply uses `http://localhost/`.
+
+**Checkpoint:** you have repeated the three answers back in one line and the person has
+said they are right.
+
+## Step 2 — Install the web server, PHP and the database
+
+Follow [docs/install-windows.md](docs/install-windows.md) or
+[docs/install-linux.md](docs/install-linux.md), sections 1–6. Use the guide's "A server
+other people use" section only for a shared server; its HTTPS section belongs to step 7.
+Those sections cover Apache (the web server), PHP (the language the hub is written in),
+MariaDB (the database), the web folder pointing at the clone, and the `uploads/` folder.
+
+Then run `php bin/doctor.php` in the clone folder (it checks the install and prints one
+line per check).
+
+**Checkpoint:** the person opens `http://localhost/` (or the server's name) and sees a card
+titled **"Database not reachable"**. That card is good news at this point: Apache and PHP
+work, and the database is set up next. In the terminal, `php bin/doctor.php` shows `[ok]`
+for the PHP version, the four extensions and `uploads/ writable`; the only `[FAIL]` is
+`Database - no connection: …` (with the reason after it). (The table checks appear once it
+can connect.)
+
+## Step 3 — Create the database and connect the hub to it
+
+1. Make a long random password for the hub's own database account:
+   `php -r "echo bin2hex(random_bytes(16)), PHP_EOL;"`
+2. Copy the settings template and fill it in:
+   `cp includes/secrets.example.php includes/secrets.php` (works in PowerShell and bash).
+   In `includes/secrets.php` set:
+   - `APP_NAME` — the company name plus "Hub", or what the person prefers;
+   - `APP_TZ` — ask their city and use the time-zone name PHP knows, such as
+     `America/New_York` or `Europe/London`;
+   - `DB_PASS` — the password from line 1; leave `DB_HOST`, `DB_USER` (`hub`) and
+     `DB_NAME` (`hub`) as they are;
+   - `HUB_BASE` — leave `''` unless the install guide set the hub up in a sub-folder
+     (then `'/hub'`).
+   On Linux also run the two `secrets.php` permission lines from the install guide.
+3. Create the database, its user and the tables. This needs the database's
+   administrator ("root") account, so **the person runs it**:
+   - Windows: `mysql -u root -p` (it asks for the root password they chose when installing
+     MariaDB; if `mysql` is not found, use the full path given in the install guide).
+   - Linux: `sudo mysql`.
+
+   Then they paste this block, with your generated password and the real path to the clone
+   filled in by you before you show it:
+
+   ```sql
+   CREATE DATABASE hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'hub'@'localhost' IDENTIFIED BY 'PASTE-THE-PASSWORD-FROM-LINE-1';
+   CREATE USER 'hub'@'127.0.0.1' IDENTIFIED BY 'PASTE-THE-PASSWORD-FROM-LINE-1';
+   GRANT ALL ON hub.* TO 'hub'@'localhost';
+   GRANT ALL ON hub.* TO 'hub'@'127.0.0.1';
+   USE hub;
+   SOURCE C:/inetpub/hub/sql/schema.sql;
+   SOURCE C:/inetpub/hub/sql/seed.sql;
+   EXIT;
+   ```
+
+   (On Linux the two paths are `/var/www/hub/sql/schema.sql` and `/var/www/hub/sql/seed.sql`.)
+   `schema.sql` makes the tables; `seed.sql` adds the Administrators role and the starting
+   menu. Both are meant for this fresh database: run them once. If the person prefers
+   separate commands, the tables can also be loaded with
+   `mysql -u hub -p hub < sql/schema.sql` and then `mysql -u hub -p hub < sql/seed.sql`
+   (Git Bash or Linux; PowerShell has no `<`).
+4. Run `php bin/doctor.php` again.
+
+If the database refuses the hub, doctor prints the reason after `Database - no connection:`
+(for example "Access denied for user 'hub'@'localhost'"), and the browser card shows it
+too. Look that reason up in the install guide's troubleshooting table.
+
+**Checkpoint:** `php bin/doctor.php` prints only `[ok]` lines, and `http://localhost/` now
+shows the **Sign in** page with the placeholder "Hub" logo.
+
+## Step 4 — The first administrator
+
+The person runs this in their own terminal, in the clone folder, so their password never
+passes through the chat:
+
+```
+php bin/seed_admin.php
+```
+
+It asks for a username, an e-mail address and a password (at least 10 characters; the
+typing is visible on screen). It answers `Admin '<name>' ready.` Running it again with the
+same username resets that password.
+
+Locked yourself out or removed the last admin? Run `php bin/seed_admin.php` again with the
+same username: it restores the Administrators role and reactivates the account.
+
+**Checkpoint:** the person signs in at `http://localhost/` and sees "Welcome to
+<APP_NAME>, <name>." The rail on the left shows **Home** and **Administration**
+(Users, Roles, Role Permissions, Menus, My Profile). Pressing Ctrl+K and typing "menus"
+finds the Menus page.
+
+## Step 5 — Branding (logo, colours, name)
+
+If the person said "none" for the website, skip to 3 and make a text wordmark.
+
+1. **Fetch the website.** Download the raw home page with
+   `curl -sL -A "Mozilla/5.0" <url> -o <temp folder>/site.html` (a web tool that summarises
+   pages hides the tags you need). On Windows type `curl.exe`: in PowerShell 5.1 plain
+   `curl` is `Invoke-WebRequest`. Keep downloads in a temporary folder outside the repo.
+2. **Find the logo, in this order:**
+   1. an `<img>` inside the page's `<header>` (or one whose `src`, `alt` or `class` says
+      "logo"), preferring an `.svg`, then a `.png`;
+   2. `<link rel="apple-touch-icon" href="…">` (usually a 180×180 PNG);
+   3. `<link rel="icon" href="…">`, or `/favicon.ico`;
+   4. nothing usable: a text wordmark.
+
+   Turn relative addresses into full ones using the page address, and download the file
+   with `curl -sL -o`.
+3. **Write two files** (keep these names; the header and the sign-in page load exactly
+   these):
+   - `img/logo.svg` — the wordmark, about 320×64. It is shown 24 px tall in the top bar
+     and 40 px tall on the sign-in page, so other proportions also work. For an SVG logo,
+     adapt it. For a PNG, wrap it in an SVG:
+     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 W H" width="W" height="H"><image href="data:image/png;base64,…" width="W" height="H"/></svg>`
+     (get the base64 text with `php -r "echo base64_encode(file_get_contents('logo.png'));"`).
+     The top bar is light in light mode and dark in dark mode: if the logo is dark text on
+     nothing, give it a background shape, as the placeholder does.
+   - `img/mark.svg` — a square mark, 64×64, shown 24×24 on the dark rail. Use the logo's
+     symbol if it has one; otherwise the company's first letter on the accent colour.
+   - A text wordmark looks like the placeholder: a rounded rectangle in the accent colour
+     with the company name in white (shrink the font size until a long name fits).
+4. **Pick the accent colour** from the site: its `<meta name="theme-color">`, the main
+   colour of the logo, or the colour of its buttons and links. It must be dark enough for
+   white text on top (contrast at least 4.5:1). Then edit `includes/theme.css`, which has a
+   light block and a dark block:
+   - light block: `--ds-accent` (the brand colour), `--ds-accent-hover` (a little
+     lighter), `--ds-accent-soft` (a very pale tint), and the rail colours
+     `--ds-rail-bg` (a very dark shade of the brand colour), `--ds-rail-fg`,
+     `--ds-rail-fg-strong`, `--ds-rail-active-bg`, `--ds-rail-active-fg`,
+     `--ds-rail-border`, `--ds-rail-group`;
+   - dark block: a lighter `--ds-accent` and `--ds-accent-hover` that read on a dark
+     background, a very dark `--ds-accent-soft`, and `--ds-rail-bg`, `--ds-rail-active-bg`,
+     `--ds-rail-border`.
+   Leave `--ds-accent-fg` and the fonts (`--ds-font-head`, `--ds-font-sans`,
+   `--ds-font-mono`) alone unless asked. For a complete look, also set the colour in the
+   two places `header.php` names it: `<meta name="theme-color">` and the Tailwind
+   `primary` colour.
+5. **Name:** make sure `APP_NAME` in `includes/secrets.php` is right (step 3).
+6. **App manifest:** in `manifest.json` set `name` (the app name), `short_name` (12
+   characters or fewer), `theme_color` and `background_color` (the accent or rail colour).
+7. **App icons:** `php bin/make_icons.php --color=#rrggbb --letter=X` (the accent colour and
+   the company's initial). It rewrites `img/icon-192-light.png` and `img/icon-512-light.png`.
+   If the person would rather use the real logo symbol and ImageMagick is installed, resize
+   a square PNG instead, for example
+   `magick apple-touch-icon.png -resize 512x512 img/icon-512-light.png` (and 192x192 for the
+   other); see [docs/tools.md](docs/tools.md).
+8. **Show it.** Ask the person to press Ctrl+F5 (reload without the cache), look at the
+   sign-in page (sign out first), sign in, and switch between light and dark with the
+   theme button at the bottom of the rail. Ask: "Happy with this, or do you have a better
+   logo file (an SVG, or a large PNG)?" If they hand you a file, redo 3 to 7 with it.
+
+**Checkpoint:** the sign-in page shows their logo; after signing in the rail shows their
+mark and name in their colours, in both light and dark mode; and the person has said they
+are happy with it. Commit and push (`handoff step 5: branding`).
+
+## Step 6 — The first page
+
+1. Ask which folder their pages should live in (for example `reports`). Copy
+   `examples/hello.php` into it, for example `reports/hello.php`. It works unchanged one
+   folder deep. For a page at the top level, change every `/../` in it to `/` (four lines:
+   the gate, the header, `hub_grid.php` and the footer); for two folders deep, change
+   every `/../` to `/../../`.
+2. Add its menu row. The person, signed in as the administrator: **Administration ▸ Menus**
+   → "Add New Menu Item": Menu Title `Hello`, Parent Menu "Top Level" (or a folder; a
+   folder is a row whose Link URL is `#`), Link URL `reports/hello.php` (the file's path
+   inside the app, exactly as on disk; no `?` part), then **Add Menu Item**. Administrators
+   get the new row automatically.
+3. Grant it. **Administration ▸ Roles**: add a role such as `Staff`. **Administration ▸
+   Users**: create a test user with that role. **Administration ▸ Role Permissions**: pick
+   `Staff` and tick `Hello` (it saves at once).
+4. Open it. Click **Hello** in the rail: the page shows a sortable table of the roles.
+   To see the gate work, use **View as…** at the bottom of the rail and pick the test user:
+   Hello is in their rail and opens. Click **Stop Impersonating** in the yellow bar, untick
+   `Hello` for `Staff` in Role Permissions, and view as them again: Hello has gone from
+   their rail, and typing the page's address (`http://localhost/reports/hello.php`) gives
+   "Not allowed". Stop impersonating, and tick it again if they should keep it.
+5. Ask what data they want to see first and where it lives: another MySQL/MariaDB database,
+   SQL Server, an ODBC source, CSV files, or a web service (REST). Then follow
+   [docs/building-pages.md](docs/building-pages.md) to make that page from the same
+   skeleton.
+
+**Checkpoint:** the person clicks **Hello** in the rail and sees the table; viewing as the
+test user without the grant shows "Not allowed". Commit and push
+(`handoff step 6: first page`).
+
+## Step 7 — Before anyone else connects
+
+Go through this list with the person; tick each item off out loud.
+
+- [ ] **Database password:** `DB_PASS` in `includes/secrets.php` is the long random one
+      from step 3, never `change-me`, and the MariaDB root password is known only to the
+      owner.
+- [ ] **`secrets.php` is not readable by everyone.** Linux:
+      `sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php`.
+      Windows (shared server): in an administrator PowerShell in the clone folder,
+      `icacls includes\secrets.php /inheritance:r /grant:r "Administrators:F" "SYSTEM:R" "${env:USERNAME}:F"`.
+- [ ] **HTTPS if the server is shared**, so passwords do not cross the network in plain
+      text: the HTTPS section of
+      [docs/install-windows.md](docs/install-windows.md#optional-https-with-a-self-signed-certificate)
+      or [docs/install-linux.md](docs/install-linux.md#optional-https-with-a-self-signed-certificate).
+- [ ] **`APP_URL`** in `includes/secrets.php` (for example `'https://hub.internal'`) when
+      the hub sits behind a proxy, or when password-reset and welcome e-mails must carry a
+      fixed address. It also stops a forged address from steering reset links elsewhere.
+- [ ] **No test files left:** delete any `phpinfo()` page or scratch script made while
+      installing. `git status` lists files that are new.
+- [ ] **Error details off on a shared server:** in `php.ini` set `display_errors = Off`,
+      then restart Apache.
+- [ ] **Private folders are hidden:** `http://<server>/.git/config`, `http://<server>/tests/`
+      and `http://<server>/vendor/` all answer 404 (the install guide's `RedirectMatch` line
+      and the kit's `.htaccess`, which needs `AllowOverride All` and mod_rewrite).
+- [ ] **E-mail (optional):** password-reset and welcome e-mails stay off until the `SMTP`
+      block in `includes/secrets.php` is filled in. Without it, the Users page shows a new
+      user's temporary password (or a reset one) on screen for the administrator to pass on.
+- [ ] **Backups:** GitHub keeps the code, not the data. Back up the database on a
+      schedule, for example `mysqldump -u hub -p --result-file=<backup folder>/hub.sql hub`
+      (works on both systems; in PowerShell a `>` would garble the file), to a place outside
+      the repo folder and off this machine. To restore: `mysql -u hub -p hub`, then
+      `SOURCE <backup folder>/hub.sql;`.
+- [ ] **Know the limits:** there is no login rate limiting or lockout, so anyone who can
+      reach the sign-in page can keep guessing passwords. Long passwords (at least 10
+      characters is enforced) and keeping the hub off the internet are the defence.
+
+Then say this sentence to the person, as written: "This shell is for your internal
+network. Do not expose it to the internet without a separate hardening pass."
+
+**Checkpoint:** every box is ticked and the person agrees; `/.git/config`, `/tests/` and
+`/vendor/` on the server give "Not Found"; for a shared server, another computer on the
+network opens the hub at its name (with a padlock if HTTPS is on). Commit and push
+(`handoff step 7: checklist`).
+
+---
+
+## After the handoff
+
+- New pages: [docs/building-pages.md](docs/building-pages.md).
+- PDF, OCR, image and Office-file tools: [docs/tools.md](docs/tools.md).
+- Git for the person: [docs/git-basics.md](docs/git-basics.md).
+- Why the kit is built the way it is: [docs/design-notes.md](docs/design-notes.md).
+- When something breaks: the page usually says why ("Database not reachable", "Not
+  allowed", "This page has expired. Reload the page and try again."). `php bin/doctor.php`
+  checks the install; the Apache error log (`C:\Apache24\logs\error.log` or
+  `/var/log/apache2/error.log`) shows PHP errors behind a blank page.

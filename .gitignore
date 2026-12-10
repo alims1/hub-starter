@@ -1,0 +1,7 @@
+includes/secrets.php
+uploads/
+vendor/
+.phpunit.cache/
+*.log
+.superpowers/
+bin/gate.local.php
