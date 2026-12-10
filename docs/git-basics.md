@@ -60,6 +60,10 @@ or a copy made with `mysqldump`.
 
 Before working on either computer, `git pull`; after, commit and `git push`.
 
+Moving the hub from your own computer to a server for other people is the same idea,
+plus a copy of the database: see "Moving to a server later" in the install guide for
+your system.
+
 ## Never commit
 
 - `includes/secrets.php` (passwords; already in `.gitignore`);

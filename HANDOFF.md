@@ -117,7 +117,10 @@ network or this computer), not the public internet."
 What the answers decide: the install guide (step 2); the logo and colours (step 5); for a
 shared server, a proper name such as `hub.internal`, a firewall opening and HTTPS (install
 guide and step 7); and the ERP card to use (step 8). A dev box simply uses
-`http://localhost/`.
+`http://localhost/`, listens only on that computer (the install guide's "Your own
+computer as the dev box" section), and can move to a server later without losing anything
+(the guide's "Moving to a server later" section). Tell the person that: many people build
+on their own machine first and move the hub when others want it.
 
 **Then, before step 2,** open [docs/erp-connections.md](docs/erp-connections.md), find the
 card for their ERP (or the "Unknown or custom system" card), and give the person two
@@ -135,8 +138,10 @@ they are right, and they have the IT questions to send.
 ## Step 2 — Install the web server, PHP and the database
 
 Follow [docs/install-windows.md](docs/install-windows.md) or
-[docs/install-linux.md](docs/install-linux.md), sections 1–6. Use the guide's "A server
-other people use" section only for a shared server; its HTTPS section belongs to step 7.
+[docs/install-linux.md](docs/install-linux.md), sections 1–6. For a dev box add the
+guide's "Your own computer as the dev box" section (listen on this computer only, what to
+do if port 80 is busy). Use "A server other people use" only for a shared server; its
+HTTPS section belongs to step 7.
 Those sections cover Apache (the web server), PHP (the language the hub is written in),
 MariaDB (the database), the web folder pointing at the clone, and the `uploads/` folder.
 
@@ -318,7 +323,9 @@ test user without the grant shows "Not allowed". Commit and push
 
 ## Step 7 — Before anyone else connects
 
-Go through this list with the person; tick each item off out loud.
+Go through this list with the person; tick each item off out loud. On a dev box that
+listens only on `127.0.0.1`, the HTTPS and `APP_URL` items are not needed yet;
+say so, and do the rest. They come back when the hub moves to a server.
 
 - [ ] **Database password:** `DB_PASS` in `includes/secrets.php` is the long random one
       from step 3, never `change-me`, and the MariaDB root password is known only to the

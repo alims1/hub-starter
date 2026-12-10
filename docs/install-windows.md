@@ -160,6 +160,51 @@ mkdir C:/inetpub/hub/uploads
   `AllowOverride All`, the `rewrite_module` line or the `RedirectMatch` line (section 4) is
   missing. Step 7 of `HANDOFF.md` checks this again.
 
+## Your own computer as the dev box
+
+The person's everyday Windows 10 or 11 desktop or laptop is a fine place to build the hub.
+Windows Home works; a Windows Server is not needed. The three programs take about 2 GB of
+disk and little memory, and Apache and MariaDB run as services that start with Windows, so
+the hub is simply there after a restart or waking from sleep.
+
+Do these three things differently from a shared server:
+
+1. **Listen only on this computer.** In `C:\Apache24\conf\httpd.conf` change `Listen 80`
+   to `Listen 127.0.0.1:80`. Nothing else on the office or home Wi-Fi can then reach the
+   hub, no firewall rule is needed, and the "A server other people use" section does not
+   apply. Undo this when the hub moves to a server (next section).
+2. **If port 80 is taken** ("Address already in use", or `netstat -ano | findstr :80`
+   shows a process), do not fight the other program: use `Listen 127.0.0.1:8080` and open
+   `http://localhost:8080/` instead. Nothing in the hub cares about the port; only the
+   address the person types changes.
+3. **Installing needs administrator rights on the machine.** On a company-managed laptop
+   the person may not have them (the UAC dialog asks for a different account). Then ask
+   IT to run the four installs, or use a personal computer or a virtual machine; the hub's
+   own steps (3 onward) do not need an administrator.
+
+One more thing for the ERP step: a laptop's network address changes, so when IT opens the
+ERP database to "the hub machine", ask them to open it to the person's login or to a
+reserved address, and to allow the connection over the company VPN if the laptop leaves
+the building.
+
+## Moving to a server later
+
+The dev box is where pages are built; when other people need the hub, it moves to a
+server on the network. Nothing is lost:
+
+1. Clone the repository on the server (step 0 of `HANDOFF.md`) and install the stack
+   there (sections 1 to 6 above, then "A server other people use"). On the server leave
+   `Listen 80` as it is.
+2. Copy `includes/secrets.php` across by hand (a USB stick or a shared folder; it holds
+   passwords and is never in git) and set `APP_URL` in it to the server's name.
+3. Copy the database: on the dev box `mysqldump -u hub -p --result-file=hub.sql hub`; on the
+   server, after step 3 of `HANDOFF.md` has created the empty `hub` database, `mysql -u hub -p hub`
+   then `SOURCE C:/path/to/hub.sql;`. Copy the `uploads/` folder the same way.
+4. Run `php bin/doctor.php` on the server and go through step 7 of `HANDOFF.md` there.
+
+From then on the dev box keeps its own copy: build and test there, commit and push, and on
+the server `git pull` (see [git-basics.md](git-basics.md#a-second-computer)).
+
 ## The hub in a sub-folder instead
 
 If Apache on this machine already serves another site, leave `DocumentRoot` alone and add

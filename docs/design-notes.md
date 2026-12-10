@@ -194,7 +194,9 @@ the admin pages route through it.
 ### Exposure
 
 The kit is for a company network or a personal dev box, and HANDOFF.md says so in step 1
-and step 7. It is not hardened for the public internet; an external-facing server would be
+and step 7. A dev box is a first-class path, not a compromise: the install guides have the
+recipient's own desktop or laptop listen on `127.0.0.1` only, cope with a busy port 80,
+and describe the move to a server later (clone, copy `secrets.php`, `mysqldump`). It is not hardened for the public internet; an external-facing server would be
 a later, separate design. Two cheap fixes are carried anyway because they cost nothing and
 change no schema: the administrator's "View as" is a CSRF-protected POST, and the minimum
 password length is 10. There is no login throttling or lockout. The web `bin/doctor.php` is

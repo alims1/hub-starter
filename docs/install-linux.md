@@ -113,6 +113,51 @@ also set `date.timezone = America/New_York` (your zone) in
   `AllowOverride All` or `mod_rewrite` (section 3) is missing. Step 7 of `HANDOFF.md`
   checks this again.
 
+## Your own computer as the dev box
+
+An everyday Ubuntu desktop or laptop (or Windows with WSL 2 running Ubuntu) is a fine
+place to build the hub. The packages take under 1 GB. Apache and MariaDB start with the
+system, so the hub is there after a reboot.
+
+Do these things differently from a shared server:
+
+1. **Listen only on this computer.** In `/etc/apache2/ports.conf` change `Listen 80` to
+   `Listen 127.0.0.1:80`, then `sudo systemctl restart apache2`. Nothing else on the
+   network can reach the hub, `ufw` needs no rule, and the "A server other people use"
+   section does not apply. Undo this when the hub moves to a server (next section).
+2. **If port 80 is taken** (`sudo ss -ltnp | grep :80` shows another program), use
+   `Listen 127.0.0.1:8080` and open `http://localhost:8080/`. The hub does not care which
+   port it runs on.
+3. **WSL 2:** open `http://localhost/` in the Windows browser; WSL forwards localhost
+   automatically. The clone can live in the WSL file system (`/var/www/hub`), where it is
+   much faster than under `/mnt/c/`.
+4. **A company-managed laptop** may not allow `sudo` to the person. Then ask IT to run
+   section 1 and the `ports.conf` change, or use a personal computer or a virtual machine.
+
+For the ERP step: a laptop's network address changes, so when IT opens the ERP database to
+"the hub machine", ask them to open it to the person's login or to a reserved address, and
+to allow the connection over the company VPN if the laptop leaves the building.
+
+## Moving to a server later
+
+The dev box is where pages are built; when other people need the hub, it moves to a
+server on the network. Nothing is lost:
+
+1. Clone the repository on the server (step 0 of `HANDOFF.md`) and install the stack
+   there (sections 1 to 6 above, then "A server other people use"). Leave `Listen 80`
+   as it is on the server.
+2. Copy `includes/secrets.php` across by hand (`scp`, or a USB stick; it holds passwords
+   and is never in git), set `APP_URL` in it to the server's name, and redo the two
+   permission lines from section 4.
+3. Copy the database: on the dev box `mysqldump -u hub -p --result-file=hub.sql hub`; on the
+   server, after step 3 of `HANDOFF.md` has created the empty `hub` database,
+   `mysql -u hub -p hub` then `SOURCE /path/to/hub.sql;`. Copy `uploads/` the same way and
+   redo its permission line from section 4.
+4. Run `php bin/doctor.php` on the server and go through step 7 of `HANDOFF.md` there.
+
+From then on the dev box keeps its own copy: build and test there, commit and push, and on
+the server `git pull` (see [git-basics.md](git-basics.md#a-second-computer)).
+
 ## The hub in a sub-folder instead
 
 If Apache already serves another site, leave its vhost alone and add to it:
