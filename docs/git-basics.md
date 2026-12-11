@@ -31,7 +31,7 @@ happening.
    ```
 
 7. **Download your copy** ("clone" it) to the folder the web server will use:
-   - Windows: `gh repo clone <you>/<repo> C:/inetpub/hub`
+   - Windows: `gh repo clone <you>/<repo> C:/hub`
    - Linux: `sudo mkdir -p /var/www/hub && sudo chown $USER:$USER /var/www/hub`, then
      `gh repo clone <you>/<repo> /var/www/hub`
 
@@ -86,6 +86,8 @@ last save?", "undo my changes to `<file>`", "show me the last ten saves".
 - **`git pull` says "Your local changes would be overwritten":** run `git stash` (puts your
   unsaved changes aside), `git pull`, then `git stash pop` (brings them back).
 - **"Author identity unknown":** repeat step 6 of the setup.
+- **"LF will be replaced by CRLF the next time Git touches it":** Git for Windows prints
+  this warning for files Claude writes; it is harmless, so ignore it.
 - **"Permission denied" or a sign-in prompt:** run `gh auth login` again, then
   `gh auth setup-git`.
 - **Anything else:** copy the message to Claude and ask what it means before trying

@@ -9,7 +9,10 @@ small Windows Server works the same way):
 | PHP 8.4, Thread Safe, x64 | runs the hub's pages | `C:\php` |
 | MariaDB 10.11 (or MySQL 8) | the database: users, roles, menus and your data | installed by its MSI |
 
-The hub itself is the clone from step 0 of `HANDOFF.md`, in `C:\inetpub\hub`.
+The hub itself is the clone from step 0 of `HANDOFF.md`, in `C:\hub`. It sits at the top
+of `C:` because a normal account may create a folder there and then owns it, so the person
+can edit the hub's files without an administrator; Windows' own folders (such as the IIS
+web folder) let only administrators write.
 
 **For the Claude session:** pick the current 2.4.x, 8.4.x and 10.11.x from the download
 pages below rather than a version from memory; direct file links change with every
@@ -18,23 +21,53 @@ release. Lines that need an administrator are marked **(admin)**: run them in
 
 ## 1. Microsoft Visual C++ runtime
 
-Apache and PHP are built with Visual Studio 2022 ("VS17") and need its runtime library.
-**(admin)**
+Apache and PHP need Microsoft's Visual C++ runtime library. The current Apache Lounge
+build is "VS18" (Visual Studio 2026, runtime 14.5x); PHP 8.4's Apache module is built with
+VS17 and loads in it without trouble. Install the **latest** x64 runtime even if an older
+14.x one is already on the machine: the VS18 Apache needs the newest (one test machine had
+14.36, and Apache needed 14.52). **(admin)**
 
 ```powershell
 winget install --id Microsoft.VCRedist.2015+.x64 -e --accept-source-agreements --accept-package-agreements
 ```
 
 From a shell that is not elevated, winget pops up a Windows permission (UAC) dialog: tell
-the person to click **Yes**. No winget? The Apache Lounge download page links Microsoft's
-`vc_redist.x64.exe`; run it.
+the person to click **Yes**.
+
+If winget is missing or fails (for example `0x8a15000f`), or says the runtime is already
+installed, use Microsoft's installer directly; it also brings an older runtime up to the
+newest. Download <https://aka.ms/vc14/vc_redist.x64.exe> (the link the Apache Lounge
+download page gives) and, in the folder it was saved to, run **(admin)**
+
+```powershell
+.\vc_redist.x64.exe /install /quiet /norestart
+```
+
+PowerShell returns before the installer finishes: give it about a minute.
 
 ## 2. PHP
 
-1. Open <https://windows.php.net/download/>, find the newest **PHP 8.4**, and download the
-   **VS17 x64 Thread Safe** zip, named like `php-8.4.x-Win32-vs17-x64.zip`. Take the one
-   **without** `nts` in its name: only the Thread Safe build contains the Apache module
-   `php8apache2_4.dll`.
+1. Download the newest **PHP 8.4**, x64 Thread Safe, named like
+   `php-8.4.x-Win32-vs17-x64.zip`. Take the one **without** `nts` in its name: only the
+   Thread Safe build contains the Apache module `php8apache2_4.dll`.
+   The download page (<https://windows.php.net/download/>) lists only the newest PHP
+   branch when a script reads it, so use the file list for every branch instead:
+   <https://downloads.php.net/~windows/releases/releases.json>. Under the key `"8.4"`, then
+   `"ts-vs17-x64"`, `zip.path` is the file name and `zip.sha256` its checksum; the file is
+   at `https://downloads.php.net/~windows/releases/<path>`. Run these four lines in one go
+   (the variable `$z` does not survive between separate commands); the last one must
+   print `True`:
+
+   ```powershell
+   curl.exe -sSL -o $env:TEMP\php-releases.json https://downloads.php.net/~windows/releases/releases.json
+   $z = (Get-Content $env:TEMP\php-releases.json -Raw | ConvertFrom-Json).'8.4'.'ts-vs17-x64'.zip
+   curl.exe -sSL -o "$env:TEMP\$($z.path)" "https://downloads.php.net/~windows/releases/$($z.path)"
+   (Get-FileHash "$env:TEMP\$($z.path)" -Algorithm SHA256).Hash -eq $z.sha256
+   ```
+
+   If your script cannot download it, ask the person to open
+   <https://windows.php.net/download/>, pick 8.4 in the version list, download the x64
+   Thread Safe zip in their browser, and tell you where it was saved.
 2. Extract it so that `C:\php\php.exe` and `C:\php\php8apache2_4.dll` exist
    (PowerShell: `Expand-Archive <zip> -DestinationPath C:\php`).
 3. Copy `C:\php\php.ini-development` to `C:\php\php.ini` and edit `php.ini`:
@@ -59,16 +92,48 @@ the person to click **Yes**. No winget? The Apache Lounge download page links Mi
 
 ## 3. MariaDB (or MySQL)
 
-1. Open <https://mariadb.org/download/>, choose **MariaDB Server 10.11.x** (a long-term
-   release), **Windows**, **x86_64**, package **MSI**, and download it.
-2. Start the installer (`Start-Process <msi>`); it opens windows that **the person clicks
-   through**, so tell them what to choose:
+1. Download the newest **MariaDB Server 10.11** (a long-term release) for Windows x64, the
+   MSI package, named like `mariadb-10.11.x-winx64.msi`. The download page
+   (<https://mariadb.org/download/>) is built by JavaScript, so a script finds no file
+   there. The file list is <https://downloads.mariadb.org/rest-api/mariadb/10.11/latest/>:
+   each file has a `file_name`, a `file_download_url` and, under `checksum`, a
+   `sha256sum`. Run these four lines in one go; the last one must print `True`:
+
+   ```powershell
+   curl.exe -sSL -o $env:TEMP\mariadb-files.json https://downloads.mariadb.org/rest-api/mariadb/10.11/latest/
+   $m = (Get-Content $env:TEMP\mariadb-files.json -Raw | ConvertFrom-Json).releases.PSObject.Properties.Value.files | Where-Object { $_.file_name -like '*-winx64.msi' }
+   curl.exe -sSL -o "$env:TEMP\$($m.file_name)" $m.file_download_url
+   (Get-FileHash "$env:TEMP\$($m.file_name)" -Algorithm SHA256).Hash -eq $m.checksum.sha256sum
+   ```
+
+   If your script cannot download it, ask the person to open
+   <https://mariadb.org/download/>, choose MariaDB Server 10.11.x, Windows, x86_64, MSI,
+   download it in their browser, and tell you where it was saved.
+2. Install it. The usual way: start the installer (`Start-Process <msi>`); it opens
+   windows that **the person clicks through**, so tell them what to choose:
    - set a **root password** (the database administrator's password). The person types it
-     and keeps it; it is needed once in step 3 of `HANDOFF.md`;
+     and keeps it, so it never passes through this chat; it is needed once in step 3 of
+     `HANDOFF.md`;
    - leave "Enable access from remote machines for 'root' user" **unticked**;
    - tick "Use UTF8 as default server's character set";
    - keep the service name `MariaDB` and port `3306`;
    - keep **HeidiSQL** ticked: it is a window for looking at the database's tables.
+
+   **If the person prefers a one-line install instead of clicking through,** give them this
+   line to paste in an administrator PowerShell, with their own password in place of
+   `<root-password>` (you fill in the MSI's full path in place of `<msi>`):
+
+   ```powershell
+   msiexec /i "<msi>" /qn SERVICENAME=MariaDB PASSWORD=<root-password> ADDLOCAL=ALL UTF8=1
+   ```
+
+   They type the password into the line themselves, so it never passes through this chat.
+   It should be at least 12 letters and digits, and nothing else, because PowerShell reads
+   `$`, quotes, `;` and spaces in this line as part of the command. The line makes the same
+   choices as the list above (no remote root, UTF8, service `MariaDB` on port 3306,
+   HeidiSQL). PowerShell returns at once; the install is done when `Get-Service MariaDB`
+   says `Running` (about a minute; if no such service appears, check that the line ran as
+   administrator and that the path is right).
 3. Add the MariaDB `bin` folder to the system PATH so the `mysql` command works. **(admin)**
    The folder is named after the version, for example `C:\Program Files\MariaDB 10.11\bin`:
 
@@ -83,8 +148,10 @@ viewer. Everything in the hub works the same on MySQL 8.
 
 ## 4. Apache
 
-1. Open <https://www.apachelounge.com/download/> and download the current
-   `httpd-2.4.x-win64-VS17.zip`. Extract it so that `C:\Apache24\bin\httpd.exe` exists.
+1. Open <https://www.apachelounge.com/download/> and download the current Win64 zip,
+   named like `httpd-2.4.x-<build date>-Win64-VS18.zip` (VS18 or whatever the page
+   currently offers; take the newest). Extract it so that `C:\Apache24\bin\httpd.exe`
+   exists.
    The zip holds an `Apache24` folder plus a few loose files, and a normal account may not
    write loose files into `C:\`, so extract to a temporary folder and move the folder:
 
@@ -94,13 +161,16 @@ viewer. Everything in the hub works the same on MySQL 8.
    ```
 2. Edit `C:\Apache24\conf\httpd.conf` (a text file; any editor):
    - Find `#ServerName www.example.com:80` and change it to `ServerName localhost:80`.
-   - Remove the `#` in front of `LoadModule rewrite_module modules/mod_rewrite.so`.
+   - Dev box (your own computer): also change `Listen 80` to `Listen 127.0.0.1:80` now
+     (see [Your own computer as the dev box](#your-own-computer-as-the-dev-box)).
+   - Find `LoadModule rewrite_module modules/mod_rewrite.so` and remove the leading `# `
+     (the hash and the space after it, if any) in front of it.
    - Point the web folder at the clone. Change `DocumentRoot "${SRVROOT}/htdocs"` and the
      `<Directory "${SRVROOT}/htdocs">` block that follows it to:
 
      ```apache
-     DocumentRoot "C:/inetpub/hub"
-     <Directory "C:/inetpub/hub">
+     DocumentRoot "C:/hub"
+     <Directory "C:/hub">
          Options FollowSymLinks
          AllowOverride All
          Require all granted
@@ -137,7 +207,7 @@ viewer. Everything in the hub works the same on MySQL 8.
    `Restart-Service Apache2.4` **(admin)**.
 5. **Restart Windows once now.** A running service only sees PATH changes after a restart,
    and Apache needs `C:\php` on its PATH to load PHP's extensions. Before the restart,
-   tell the person how to come back: open a terminal, `cd C:/inetpub/hub`, run `claude`, and
+   tell the person how to come back: open a terminal, `cd C:/hub`, run `claude`, and
    say "Continue HANDOFF.md step 2: after the Windows restart, uploads folder and check".
 
 ## 5. The uploads folder
@@ -146,14 +216,14 @@ The hub expects a writable `uploads/` folder in the clone (it is in `.gitignore`
 clone does not have one yet):
 
 ```powershell
-mkdir C:/inetpub/hub/uploads
+mkdir C:/hub/uploads
 ```
 
 ## 6. Check
 
 - Browser: `http://localhost/` shows a card titled **"Database not reachable"**. That is
   the expected result before step 3 of `HANDOFF.md`: Apache and PHP work.
-- Terminal, in `C:\inetpub\hub`: `php bin/doctor.php` shows `[ok]` for everything except
+- Terminal, in `C:\hub`: `php bin/doctor.php` shows `[ok]` for everything except
   `Database - no connection: …` (the reason follows).
 - Private folders: `http://localhost/.git/config`, `http://localhost/tests/` and
   `http://localhost/vendor/` each answer 404 (Not Found). If one shows anything else,
@@ -170,13 +240,19 @@ the hub is simply there after a restart or waking from sleep.
 Do these three things differently from a shared server:
 
 1. **Listen only on this computer.** In `C:\Apache24\conf\httpd.conf` change `Listen 80`
-   to `Listen 127.0.0.1:80`. Nothing else on the office or home Wi-Fi can then reach the
-   hub, no firewall rule is needed, and the "A server other people use" section does not
-   apply. Undo this when the hub moves to a server (next section).
-2. **If port 80 is taken** ("Address already in use", or `netstat -ano | findstr :80`
-   shows a process), do not fight the other program: use `Listen 127.0.0.1:8080` and open
-   `http://localhost:8080/` instead. Nothing in the hub cares about the port; only the
-   address the person types changes.
+   to `Listen 127.0.0.1:80` (section 4.2 already says to); if Apache is already running,
+   `Restart-Service Apache2.4` **(admin)**. Nothing else on the office or home Wi-Fi can
+   then reach the hub, no firewall rule is needed, and the "A server other people use"
+   section does not apply. Undo this when the hub moves to a server (next section), or
+   when the person wants to show it on another computer (the quick form at the start of
+   "A server other people use").
+2. **If port 80 is taken** ("Address already in use"), do not fight the other program: use
+   `Listen 127.0.0.1:8080` and open `http://localhost:8080/` instead. Nothing in the hub
+   cares about the port; only the address the person types changes. To see what is
+   listening on port 80:
+   `Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue | Select OwningProcess`
+   prints nothing when the port is free; otherwise `Get-Process -Id <pid>`, with the number
+   it printed, names the program (`httpd` is this hub's own Apache).
 3. **Installing needs administrator rights on the machine.** On a company-managed laptop
    the person may not have them (the UAC dialog asks for a different account). Then ask
    IT to run the four installs, or use a personal computer or a virtual machine; the hub's
@@ -200,7 +276,10 @@ server on the network. Nothing is lost:
 3. Copy the database: on the dev box `mysqldump -u hub -p --result-file=hub.sql hub`; on the
    server, after step 3 of `HANDOFF.md` has created the empty `hub` database, `mysql -u hub -p hub`
    then `SOURCE C:/path/to/hub.sql;`. Copy the `uploads/` folder the same way.
-4. Run `php bin/doctor.php` on the server and go through step 7 of `HANDOFF.md` there.
+4. Run `php bin/doctor.php` on the server and go through step 7 of `HANDOFF.md` there,
+   including its line that locks `C:\hub` so only administrators, the system account that
+   runs Apache, and the folder's owner (the account that cloned it, not whoever opens the
+   administrator window) can change files.
 
 From then on the dev box keeps its own copy: build and test there, commit and push, and on
 the server `git pull` (see [git-basics.md](git-basics.md#a-second-computer)).
@@ -211,8 +290,8 @@ If Apache on this machine already serves another site, leave `DocumentRoot` alon
 an alias instead:
 
 ```apache
-Alias /hub "C:/inetpub/hub"
-<Directory "C:/inetpub/hub">
+Alias /hub "C:/hub"
+<Directory "C:/hub">
     Options FollowSymLinks
     AllowOverride All
     Require all granted
@@ -224,7 +303,19 @@ Then set `'HUB_BASE' => '/hub'` in `includes/secrets.php`. The address becomes
 
 ## A server other people use
 
-Other computers need a name to reach this one by, and the firewall has to let them in.
+**The quick form: the address only.** To let another computer open the hub (for example,
+to show it to a colleague), three things are enough: on a dev box change
+`Listen 127.0.0.1:80` back to `Listen 80` in `C:\Apache24\conf\httpd.conf`, add the
+firewall rule from step 4 below, and `Restart-Service Apache2.4` **(admin)**. The other
+person then opens `http://<address>/` with the address from step 1, for example
+`http://192.168.1.50/` (a laptop's address can change from day to day; run `ipconfig`
+again if it stops answering). Steps 2 and 3, a name and the DNS record or hosts-file
+lines behind it, are for when several people will use the hub. Passwords then cross the
+network unencrypted: fine for a look, not for daily use (step 7 of `HANDOFF.md` says when
+to add a name and HTTPS).
+
+The full setup gives the hub a name people can remember, and lets them in through the
+firewall:
 
 1. Find the server's address: `ipconfig` (the IPv4 address, for example `192.168.1.50`).
 2. Pick a name, for example `hub.internal` (`.internal` is reserved for private networks;
@@ -242,6 +333,13 @@ Other computers need a name to reach this one by, and the firewall has to let th
    ```powershell
    New-NetFirewallRule -DisplayName "Hub HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Domain,Private
    ```
+
+   If another computer times out, run `Get-NetConnectionProfile` on the hub machine: a
+   network whose `NetworkCategory` is `Public` is blocked by this rule. If it really is the
+   office or home network, make it Private with
+   `Set-NetConnectionProfile -InterfaceIndex <n> -NetworkCategory Private` **(admin)**,
+   using the `InterfaceIndex` it showed. Do that only on a trusted network, never on a
+   café or hotel Wi-Fi.
 
 5. `Restart-Service Apache2.4` **(admin)**, then open `http://hub.internal/` from another
    computer.
@@ -265,7 +363,8 @@ above (here `hub.internal`).
    `$env:OPENSSL_CONF = 'C:\Apache24\conf\openssl.cnf'`. Running it in Git Bash instead?
    Put `MSYS_NO_PATHCONV=1` in front of the command, or Git Bash rewrites `/CN=…` into a
    file path.
-2. **Switch on SSL in `httpd.conf`:** remove the `#` in front of these three lines:
+2. **Switch on SSL in `httpd.conf`:** remove the leading `# ` (the hash and the space after
+   it, if any) in front of these three lines:
 
    ```apache
    LoadModule socache_shmcb_module modules/mod_socache_shmcb.so
@@ -277,13 +376,13 @@ above (here `hub.internal`).
    add a second one) and has a `<VirtualHost _default_:443>` block. Inside that block set:
 
    ```apache
-   DocumentRoot "C:/inetpub/hub"
+   DocumentRoot "C:/hub"
    ServerName hub.internal:443
    SSLCertificateFile "${SRVROOT}/conf/ssl/hub.crt"
    SSLCertificateKeyFile "${SRVROOT}/conf/ssl/hub.key"
    ```
 
-   The `<Directory "C:/inetpub/hub">` block in `httpd.conf` already covers this site.
+   The `<Directory "C:/hub">` block in `httpd.conf` already covers this site.
 4. **Send plain-HTTP visitors to HTTPS** (optional): add to the end of `httpd.conf`
 
    ```apache
@@ -330,12 +429,14 @@ openssl.cafile = "C:/php/extras/ssl/cacert.pem"
 
 | What you see | What to do |
 |---|---|
-| Apache will not start | `C:\Apache24\bin\httpd.exe -t` names the bad line; `C:\Apache24\logs\error.log` says more. |
-| "Address already in use" / port 80 busy | Another program has port 80. `netstat -ano \| findstr :80` shows its process id; stop it (often IIS: the "World Wide Web Publishing Service"). |
+| Apache will not start | `C:\Apache24\bin\httpd.exe -t` names the bad line; `C:\Apache24\logs\error_log` (no dot) says more. |
+| "Address already in use" / port 80 busy | Another program has port 80. `(Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue).OwningProcess` shows its process id and `Get-Process -Id <pid>` names it; stop it (often IIS: the "World Wide Web Publishing Service"), or use port 8080 as in "Your own computer as the dev box". |
+| Another computer cannot open the hub (it times out) | On the hub machine run `Get-NetConnectionProfile`: a network shown as `Public` is blocked by the "Hub HTTP" firewall rule. If it really is the office or home network, make it Private with `Set-NetConnectionProfile -InterfaceIndex <n> -NetworkCategory Private` **(admin)**, using the `InterfaceIndex` it showed; only on a trusted network. |
 | The browser downloads `index.php` or shows PHP code | The three PHP lines at the end of `httpd.conf` are missing or wrong; restart Apache after fixing. |
 | doctor or the card says an extension is missing | `extension_dir` is not the full path, the `extension=` line still starts with `;`, or Apache was not restarted. Compare `php -m` with the web page. |
 | "The specified module could not be found" for PHP | The Visual C++ runtime (section 1) is missing, or `C:\php` is not on the PATH yet (restart Windows). |
 | "Access denied for user 'hub'@'127.0.0.1'" | Set `'DB_HOST' => 'localhost'` in `includes/secrets.php`, or create the same user for that address: `CREATE USER 'hub'@'127.0.0.1' IDENTIFIED BY '…'; GRANT ALL ON hub.* TO 'hub'@'127.0.0.1';` |
+| "The server requested authentication method unknown to the client [auth_gssapi_client]" | The database user in `includes/secrets.php` does not exist (yet): MariaDB on Windows answers an unknown user this way instead of "Access denied". Before step 3 of `HANDOFF.md` this is expected. After step 3, check `DB_USER` and that the `CREATE USER` lines ran. |
 | Downloaded files are blocked | Right-click the zip → Properties → Unblock, before extracting. |
 | A card titled "Base path mismatch" | `HUB_BASE` in `includes/secrets.php` is not the folder the hub is served from: `''` for the web root, `'/hub'` for the sub-folder setup. |
 

@@ -9,20 +9,22 @@ Everything here starts read-only. The hub reads; the ERP stays the only place wh
 entered. That is what makes the request easy for IT to say yes to, and it means nothing
 the hub does can damage the ERP.
 
-## 1. What to find out (ask in one message)
+## 1. What to find out
 
-If the person does not know an answer, that is fine: it becomes a question for IT.
+HANDOFF.md step 1, question 4, already asked three things: which ERP it is (the name on
+its login screen is enough), whether it runs on a server at the company ("on-premises") or
+is hosted by the vendor or a partner ("cloud" / "hosted"; if they log in through a web
+address that is not on the company network, it is hosted), and who looks after it (an
+internal IT person, an outside IT company, or the ERP vendor's partner, the "reseller":
+that is who the request goes to).
 
-1. **Which ERP and roughly which version?** (The name on the login screen is enough.)
-2. **Where does it run?** On a server at the company ("on-premises"), or hosted by the
-   vendor or a partner ("cloud" / "hosted")? If they log in through a web address that is
-   not on the company network, it is hosted.
-3. **Who looks after it?** An internal IT person, an outside IT company, or the ERP vendor's
-   partner (the "reseller"). That is who the request goes to.
-4. **Which database engine is underneath, if they know?** Usually Microsoft SQL Server;
+Ask two follow-ups now, in one message. If the person does not know an answer, that is
+fine: it becomes a question for IT.
+
+1. **Which database engine is underneath, if they know?** Usually Microsoft SQL Server;
    sometimes Oracle, PostgreSQL, MySQL, SAP HANA, Pervasive/Actian Zen, ProvideX, or a
    proprietary file system (OSAS, QuickBooks Desktop, older Sage lines).
-5. **Does anyone already pull data out of it?** An Excel refresh, a Crystal Report, a
+2. **Does anyone already pull data out of it?** An Excel refresh, a Crystal Report, a
    Power BI dashboard, an Access database: whoever set that up already has a working path
    (an ODBC connection, a read-only login, a report server) that the hub can reuse.
 
@@ -390,7 +392,13 @@ If the ERP is not listed, use the "Unknown or custom system" card at the end.
 
 ### Unknown or custom system
 
-1. Ask IT what the database engine is and whether a report writer (Crystal, SSRS, Jasper)
+- **Read-only path:** whichever of the three ways in (section 3) IT offers: usually a
+  direct read-only login (SQL or ODBC) when the system runs on a company server, the
+  vendor's web API when it is hosted, or a nightly export (CSV) when neither is allowed.
+- **Cost:** often none for a read-only login on a company server; an ODBC driver seat, an
+  API user or a reporting copy can cost money (section 3). IT or the vendor will know.
+
+1. Ask IT what the database engine is and whether a report writer (Crystal, SSRS, JasperReports)
    or Excel already connects to it. Reuse that path.
 2. Ask for a read-only login limited to the schema the reports use.
 3. Connect from the hub with the matching PDO driver (see building-pages.md), list the

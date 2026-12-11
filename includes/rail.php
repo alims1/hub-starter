@@ -62,6 +62,26 @@ if (!function_exists('renderRailMenu')) {
         return $n > 0 ? '<span class="ds-rail-count">' . (int)$n . '</span>' : '';
     }
 
+    /** A placeholder address ('#', '', '0' or '/'): a folder's, never a page of its own. */
+    function railIsPlaceholder(array $row) {
+        $addr = trim((string)($row['p_dynamic_address'] ?? ''));
+        return $addr === '' || $addr === '#' || $addr === '0' || $addr === '/';
+    }
+
+    /**
+     * True when the row is a page, or has a page somewhere under it. A folder with no page
+     * under it is left out of the rail at every level: drawn as an item, its placeholder
+     * address would resolve to hub_url('#'), an entry that leads home.
+     */
+    function railHasPage(array $row, array $tree) {
+        $children = $tree[(int)$row['p_id']] ?? [];
+        if (empty($children)) return !railIsPlaceholder($row);
+        foreach ($children as $child) {
+            if (railHasPage($child, $tree)) return true;
+        }
+        return false;
+    }
+
     function railItemIsActive($m) {
         // Match the FULL page path (query string ignored), not just the filename — many
         // menu items point to a ".../index.php", so a filename-only match lit every one of
@@ -138,8 +158,7 @@ if (!function_exists('renderRailMenu')) {
             // hub_url('#') -- so rendering it in "Quick" would make a link that
             // navigates home (a dead "Admin" entry). Skip it; a childless row with
             // a REAL address is a genuine quick link and stays.
-            $addr = trim((string)($top['p_dynamic_address'] ?? ''));
-            if ($addr === '' || $addr === '#' || $addr === '0' || $addr === '/') continue;
+            if (railIsPlaceholder($top)) continue;
             $singles[] = $top;
         }
         if ($singles) {
@@ -152,6 +171,7 @@ if (!function_exists('renderRailMenu')) {
 
         foreach ($tree[$parentId] as $top) {
             if (empty($tree[(int)$top['p_id']])) continue;
+            if (!railHasPage($top, $tree)) continue;   // only empty folders under it
             $children = $tree[(int)$top['p_id']];
             $collapsed = ' ds-collapsed';   // always start collapsed; opening a group lasts only until reload
             $slug = preg_replace('/[^a-z0-9]+/i', '-', $top['p_title']);
@@ -164,6 +184,8 @@ if (!function_exists('renderRailMenu')) {
             echo '<div class="ds-rail-items">';
             $flatten = railShouldFlatten(railGroupLeafCount($children, $tree), $compactSmallGroups);
             foreach ($children as $child) {
+                // An empty folder (no page under it) is left out, as at the top level.
+                if (!railHasPage($child, $tree)) continue;
                 // A level-2 row that has children of its own becomes a sub-group
                 // toggle. Before this, renderRailItem drew it as an ordinary link
                 // and its children were never rendered at all -- and since a
@@ -171,7 +193,9 @@ if (!function_exists('renderRailMenu')) {
                 // it into hub_url('#'), a rail entry that navigated home.
                 $grandChildren = $tree[(int)$child['p_id']] ?? [];
                 if (!empty($grandChildren) && $flatten) {
-                    foreach ($grandChildren as $grandChild) { renderRailItem($grandChild, $favSet); }
+                    foreach ($grandChildren as $grandChild) {
+                        if (!railIsPlaceholder($grandChild)) renderRailItem($grandChild, $favSet);
+                    }
                 } elseif (!empty($grandChildren)) {
                     renderRailSubGroup($child, $grandChildren, $favSet);
                 } else {
@@ -220,7 +244,10 @@ if (!function_exists('renderRailMenu')) {
         echo '<svg class="ds-subchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>';
         echo '</button>';
         echo '<div class="ds-rail-subitems">';
-        foreach ($children as $child) { renderRailItem($child, $favSet); }
+        foreach ($children as $child) {
+            // Level 3 is the deepest, so a placeholder here is an empty folder: leave it out.
+            if (!railIsPlaceholder($child)) renderRailItem($child, $favSet);
+        }
         echo '</div></div>';
     }
 

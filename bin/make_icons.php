@@ -3,9 +3,9 @@
  * Generates the app icons img/icon-192-light.png and img/icon-512-light.png (used by
  * manifest.json and sw.js): a rounded square in one colour with one letter centred on it.
  *
- *   php bin/make_icons.php [--color=#334155] [--letter=H] [--font=/path/to/Bold.ttf] [--out=img]
+ *   php bin/make_icons.php [--color=#0f4c66] [--letter=H] [--font=/path/to/Bold.ttf] [--out=img]
  *
- *   --color   background, #rrggbb (default #334155). The letter is white or near-black,
+ *   --color   background, #rrggbb (default #0f4c66). The letter is white or near-black,
  *             whichever reads better on it.
  *   --letter  one character, upper-cased (default H). Use the organisation's initial.
  *   --font    a TrueType font for the letter. Without it a bold system font is looked for
@@ -133,9 +133,9 @@ if (!function_exists('imagecreatetruecolor')) {
 }
 
 $opt = getopt('', ['color:', 'letter:', 'font:', 'out:']);
-$color = (string) ($opt['color'] ?? '#334155');
+$color = (string) ($opt['color'] ?? '#0f4c66');
 if (!preg_match('/^#?([0-9a-fA-F]{6})$/', $color, $m)) {
-    icons_fail("--color must look like #334155, got '$color'", 2);
+    icons_fail("--color must look like #0f4c66, got '$color'", 2);
 }
 $bg = array_map('hexdec', str_split($m[1], 2));
 $letter = trim((string) ($opt['letter'] ?? 'H'));

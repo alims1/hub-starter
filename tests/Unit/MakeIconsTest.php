@@ -70,8 +70,8 @@ final class MakeIconsTest extends TestCase
     {
         [$code, $out] = $this->runScript(['--out=' . $this->tmp]);
         $this->assertSame(0, $code, $out);
-        $this->assertIcon($this->tmp . '/icon-192-light.png', 192, [0x33, 0x41, 0x55]);
-        $this->assertIcon($this->tmp . '/icon-512-light.png', 512, [0x33, 0x41, 0x55]);
+        $this->assertIcon($this->tmp . '/icon-192-light.png', 192, [0x0f, 0x4c, 0x66]);
+        $this->assertIcon($this->tmp . '/icon-512-light.png', 512, [0x0f, 0x4c, 0x66]);
     }
 
     public function test_color_and_letter_options(): void
@@ -91,7 +91,7 @@ final class MakeIconsTest extends TestCase
     public function test_shipped_icons_are_generated_placeholders(): void
     {
         $img = dirname(__DIR__, 2) . '/img/';
-        $this->assertIcon($img . 'icon-192-light.png', 192, [0x33, 0x41, 0x55]);
-        $this->assertIcon($img . 'icon-512-light.png', 512, [0x33, 0x41, 0x55]);
+        $this->assertIcon($img . 'icon-192-light.png', 192, [0x0f, 0x4c, 0x66]);
+        $this->assertIcon($img . 'icon-512-light.png', 512, [0x0f, 0x4c, 0x66]);
     }
 }

@@ -402,5 +402,15 @@ angle brackets):
 > Then walk me through adding its menu row under `<menu folder>` and granting it to
 > `<role>`.
 
+For a dashboard (several things on one page), say this instead:
+
+> Read docs/building-pages.md, then build a dashboard page at `<folder/file.php>` with
+> `<three or four things>` from `<where the data lives>`, each as its own hub_grid table,
+> starting from the page skeleton. Then walk me through adding its menu row under
+> `<menu folder>` and granting it to `<role>`.
+
+A dashboard is several `hub_grid()` tables on one page, each with its own small query
+(give each one its own `'id'`).
+
 Claude copies the skeleton, writes the query, and tells you what to click. Check the page
 in the browser, then ask Claude to save your work to GitHub.

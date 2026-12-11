@@ -49,8 +49,8 @@ create and then delete scratch databases whose names start with `hub_test`:
 HUB_TEST_DSN=127.0.0.1:3306:root:yourpassword php vendor/bin/phpunit
 ```
 
-`php bin/gate.php` checks the code for private network addresses and CDN links (exit 0
-means clean). Whoever publishes a copy can add words that must never appear (their company
+`php bin/gate.php` checks the code and the docs for private network addresses, and the code
+for CDN links (exit 0 means clean). Whoever publishes a copy can add words that must never appear (their company
 and host names) in `bin/gate.local.php`, which git ignores; see `bin/gate.local.example.php`.
 
 ## Licence

@@ -434,6 +434,7 @@ $error = $_GET['error'] ?? '';
                 <li>• <strong>Sub Menus</strong> appear as dropdowns under their parent</li>
                 <li>• Menus may nest <strong><?= MENU_MAX_DEPTH ?> levels</strong> deep. Drag a sub-menu onto another sub-menu to nest it a level further; the deepest level accepts no children.</li>
                 <li>• Use <strong>#</strong> as the link for dropdown parents (menus that only contain sub-items)</li>
+                <li>• A folder appears in the rail once it has at least one page under it.</li>
                 <li>• After adding menus, go to <a href="<?= htmlspecialchars(hub_url('rolePermissions.php')) ?>" class="underline">Role Permissions</a> to assign menu access to roles</li>
             </ul>
         </div>

@@ -124,7 +124,9 @@ Do these things differently from a shared server:
 1. **Listen only on this computer.** In `/etc/apache2/ports.conf` change `Listen 80` to
    `Listen 127.0.0.1:80`, then `sudo systemctl restart apache2`. Nothing else on the
    network can reach the hub, `ufw` needs no rule, and the "A server other people use"
-   section does not apply. Undo this when the hub moves to a server (next section).
+   section does not apply. Undo this when the hub moves to a server (next section), or
+   when the person wants to show it on another computer (the quick form at the start of
+   "A server other people use").
 2. **If port 80 is taken** (`sudo ss -ltnp | grep :80` shows another program), use
    `Listen 127.0.0.1:8080` and open `http://localhost:8080/`. The hub does not care which
    port it runs on.
@@ -175,6 +177,19 @@ Then set `'HUB_BASE' => '/hub'` in `includes/secrets.php`. The address becomes
 `http://localhost/hub/`.
 
 ## A server other people use
+
+**The quick form: the address only.** To let another computer open the hub (for example,
+to show it to a colleague), three things are enough: on a dev box change
+`Listen 127.0.0.1:80` back to `Listen 80` in `/etc/apache2/ports.conf`, open the firewall
+as in step 4 below, and `sudo systemctl restart apache2`. The other person then opens
+`http://<address>/` with the address from step 1, for example `http://192.168.1.50/` (a
+laptop's address can change from day to day; run `ip -4 addr` again if it stops
+answering). Steps 2 and 3, a name and the DNS record or hosts-file lines behind it, are
+for when several people will use the hub. Passwords then cross the network unencrypted:
+fine for a look, not for daily use (step 7 of `HANDOFF.md` says when to add a name and
+HTTPS).
+
+The full setup gives the hub a name people can remember:
 
 1. Find the server's address: `ip -4 addr` (for example `192.168.1.50`).
 2. Pick a name, for example `hub.internal` (`.internal` is reserved for private networks;

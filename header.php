@@ -351,7 +351,7 @@ if ($hubDbProblem !== null) {
     <?php endif; ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?= htmlspecialchars(APP_NAME) ?>">
-    <meta name="theme-color" content="#1e3a5f">
+    <meta name="theme-color" content="#0f4c66">
     <?php require_once __DIR__ . '/includes/csrf_head.php'; echo csrf_head_html(); ?>
 
     <title><?= htmlspecialchars(APP_NAME) ?></title>
@@ -367,8 +367,8 @@ if ($hubDbProblem !== null) {
             theme: {
                 extend: {
                     colors: {
-                        primary: '#1e3a5f',
-                        'primary-dark': '#152a45',
+                        primary: '#0f4c66',
+                        'primary-dark': '#0a3547',
                         accent: '#3b82f6',
                     }
                 }

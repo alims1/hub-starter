@@ -205,14 +205,18 @@ administrator-only and prints no secrets.
 ### Anonymity
 
 The goal is no secrets and no business coupling. `LICENSE` carries the copyright line;
-nothing else names where the kit came from. The publish gate (`bin/gate.php`) scans code
-and configuration files (`*.php`, `*.js`, `*.css`, `*.sql`, `*.json`, `.htaccess`), not
-`docs/`, `HANDOFF.md` or `README.md`, and fails on: the identity words of the original
-organisation, its hosts and its systems (never written in the repository: the publisher keeps
-them in the gitignored `bin/gate.local.php` or the `HUB_GATE_WORDS` environment variable;
-see `bin/gate.local.example.php`), the private address ranges, any CDN host, and a public
-font host. The docs
-may say "ODBC" as a data source and "Entra ID" as a later step.
+nothing else names where the kit came from. The publish gate (`bin/gate.php`) scans code,
+configuration and Markdown files (`*.php`, `*.js`, `*.css`, `*.sql`, `*.json`, `.htaccess`,
+`*.md`) in every folder, so `docs/` and `HANDOFF.md` are scanned too, prose included; only
+vendored and upstream code and `LICENSE` are exempt. It fails on the identity
+words of the original organisation, its hosts and its database account, in any scanned file
+(never written in the repository: the publisher keeps them in the gitignored
+`bin/gate.local.php` or the `HUB_GATE_WORDS` environment variable; see
+`bin/gate.local.example.php`); on two private address ranges (those starting 10 and 172.16
+to 172.31; the 192.168 range is the usual example range and allowed) and a public font
+host, in any scanned file; and on any CDN host in code and configuration only, so the docs
+may name where vendored files came from. The docs may say "ODBC" as a data source and
+"Entra ID" as a later step.
 
 ### What was removed from the carried files
 

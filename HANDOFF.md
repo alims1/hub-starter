@@ -76,6 +76,14 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
    and the same with `--id GitHub.cli` (the two `--accept` flags stop winget waiting for a
    "do you agree?" answer your shell cannot give). From a shell that is not elevated, each
    install pops up a Windows permission (UAC) dialog: tell the person to click **Yes**.
+   If winget is missing or fails (for example `0x8a15000f`), use the installers directly:
+   the newest `Git-<ver>-64-bit.exe` from <https://git-scm.com/download/win> and the newest
+   `gh_<ver>_windows_amd64.msi` from <https://cli.github.com> (`<ver>` is the version in
+   the file name). In the folder they were saved to, in an administrator PowerShell (or
+   hand the lines to the person):
+   `.\Git-<ver>-64-bit.exe /VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES` and
+   `msiexec /i gh_<ver>_windows_amd64.msi /qn /norestart`. PowerShell returns before they
+   finish: give them about a minute before checking.
    Ubuntu: `sudo apt install git gh` (the person runs it: `sudo` asks for their password).
 3. The person runs `gh auth login` in their own terminal and answers: GitHub.com, HTTPS,
    "Yes" to authenticate Git, "Login with a web browser".
@@ -83,12 +91,16 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
    `git config --global user.name "Their Name"` and
    `git config --global user.email "them@example.com"`.
 5. Clone (download the repository to this machine):
-   - Windows: `gh repo clone owner/name C:/inetpub/hub` (forward slashes work in both
-     PowerShell and Git Bash; in Git Bash a backslash path gets mangled)
+   - Windows: `gh repo clone owner/name C:/hub`, run as the person, not as administrator
+     (forward slashes work in both PowerShell and Git Bash; in Git Bash a backslash path
+     gets mangled). Why `C:/hub`: a normal account may create a folder at the top of `C:`
+     and then owns it, so the person can edit the hub's files later; Windows' own folders
+     (such as the IIS web folder) let only administrators write, and a clone made as
+     administrator cannot be edited by the person afterwards.
    - Linux: `sudo mkdir -p /var/www/hub && sudo chown $USER:$USER /var/www/hub` (the person
      runs this line), then `gh repo clone owner/name /var/www/hub`
 6. If this session was started in a different folder, ask the person to close Claude Code,
-   open it again inside the clone folder (`cd C:/inetpub/hub` or `cd /var/www/hub`, then
+   open it again inside the clone folder (`cd C:/hub` or `cd /var/www/hub`, then
    `claude`), and say: "Continue HANDOFF.md from step 1."
 
 You can usually tell the operating system yourself; confirm it in step 1.
@@ -122,15 +134,22 @@ computer as the dev box" section), and can move to a server later without losing
 (the guide's "Moving to a server later" section). Tell the person that: many people build
 on their own machine first and move the hub when others want it.
 
-**Then, before step 2,** open [docs/erp-connections.md](docs/erp-connections.md), find the
-card for their ERP (or the "Unknown or custom system" card), and give the person two
-things in one message: the plain-words summary of how the hub would read from that ERP
-(direct read-only login, a reporting copy, or the vendor's web API, and whether that
-usually costs anything), and the "Questions for IT" list from section 2 with the card's
-details filled in, ready to send. Say: "Everything the hub does with your ERP is
-read-only. Send this to whoever looks after the system now; the answer can take days and
-we do not need it until step 8." If they said "don't know" to the ERP name, the first
-question for IT is simply what the system and its database are.
+When the person wants to show the hub to someone on another computer, switch the dev box
+to the install guide's "A server other people use" setup; its first paragraph, the quick
+form, is enough. The other person then simply types the dev box's address, for example
+`http://192.168.1.50/`. A proper name such as `hub.internal` is optional and only worth
+doing when several people will use the hub.
+
+**Then, before step 2,** open [docs/erp-connections.md](docs/erp-connections.md), ask the
+two follow-up questions in its section 1 (the database engine, and whether anyone already
+pulls data out of the ERP), find the card for their ERP (or the "Unknown or custom system"
+card), and give the person two things in one message: the plain-words summary of how the
+hub would read from that ERP (direct read-only login, a reporting copy, or the vendor's
+web API, and whether that usually costs anything), and the "Questions for IT" list from
+section 2 with the card's details filled in, ready to send. Say: "Everything the hub does
+with your ERP is read-only. Send this to whoever looks after the system now; the answer
+can take days and we do not need it until step 8." If they said "don't know" to the ERP
+name, the first question for IT is simply what the system and its database are.
 
 **Checkpoint:** you have repeated the four answers back in one line, the person has said
 they are right, and they have the IT questions to send.
@@ -153,7 +172,9 @@ titled **"Database not reachable"**. That card is good news at this point: Apach
 work, and the database is set up next. In the terminal, `php bin/doctor.php` shows `[ok]`
 for the PHP version, the four extensions and `uploads/ writable`; the only `[FAIL]` is
 `Database - no connection: …` (with the reason after it). (The table checks appear once it
-can connect.)
+can connect.) On Windows that reason is `The server requested authentication method
+unknown to the client [auth_gssapi_client]` or "Access denied": both are expected here,
+because the hub's database user does not exist until step 3.
 
 ## Step 3 — Create the database and connect the hub to it
 
@@ -172,7 +193,7 @@ can connect.)
    On Linux also run the two `secrets.php` permission lines from the install guide.
 3. Create the database, its user and the tables. This needs the database's
    administrator ("root") account, so **the person runs it**:
-   - Windows: `mysql -u root -p` (it asks for the root password they chose when installing
+   - Windows: `mysql -u root -p` (it asks for the root password set when installing
      MariaDB; if `mysql` is not found, use the full path given in the install guide).
    - Linux: `sudo mysql`.
 
@@ -186,11 +207,11 @@ can connect.)
    GRANT ALL ON hub.* TO 'hub'@'localhost';
    GRANT ALL ON hub.* TO 'hub'@'127.0.0.1';
    USE hub;
-   SOURCE C:/inetpub/hub/sql/schema.sql;
-   SOURCE C:/inetpub/hub/sql/seed.sql;
-   EXIT;
+   SOURCE C:/hub/sql/schema.sql;
+   SOURCE C:/hub/sql/seed.sql;
    ```
 
+   Then they type `exit` and press Enter to leave the database prompt.
    (On Linux the two paths are `/var/www/hub/sql/schema.sql` and `/var/www/hub/sql/seed.sql`.)
    `schema.sql` makes the tables; `seed.sql` adds the Administrators role and the starting
    menu. Both are meant for this fresh database: run them once. If the person prefers
@@ -229,7 +250,8 @@ finds the Menus page.
 
 ## Step 5 — Branding (logo, colours, name)
 
-If the person said "none" for the website, skip to 3 and make a text wordmark.
+If the person said "none" for the website, skip to 3 and make a text wordmark (item 4 says
+where its colour comes from).
 
 1. **Fetch the website.** Download the raw home page with
    `curl -sL -A "Mozilla/5.0" <url> -o <temp folder>/site.html` (a web tool that summarises
@@ -257,10 +279,13 @@ If the person said "none" for the website, skip to 3 and make a text wordmark.
      symbol if it has one; otherwise the company's first letter on the accent colour.
    - A text wordmark looks like the placeholder: a rounded rectangle in the accent colour
      with the company name in white (shrink the font size until a long name fits).
-4. **Pick the accent colour** from the site: its `<meta name="theme-color">`, the main
-   colour of the logo, or the colour of its buttons and links. It must be dark enough for
-   white text on top (contrast at least 4.5:1). Then edit `includes/theme.css`, which has a
-   light block and a dark block:
+4. **Pick the accent colour.** The kit starts with one placeholder colour, `#0f4c66` (a dark
+   blue-green), in `includes/theme.css`, `header.php`, `manifest.json`, the two SVGs and the
+   icons. From the site, take its `<meta name="theme-color">`, the main colour of the logo,
+   or the colour of its buttons and links. With no website, ask the person for a colour
+   they like (a company colour, or a favourite); if they have none, keep `#0f4c66`. It must
+   be dark enough for white text on top (contrast at least 4.5:1). Then edit
+   `includes/theme.css`, which has a light block and a dark block:
    - light block: `--ds-accent` (the brand colour), `--ds-accent-hover` (a little
      lighter), `--ds-accent-soft` (a very pale tint), and the rail colours
      `--ds-rail-bg` (a very dark shade of the brand colour), `--ds-rail-fg`,
@@ -271,8 +296,8 @@ If the person said "none" for the website, skip to 3 and make a text wordmark.
      `--ds-rail-border`.
    Leave `--ds-accent-fg` and the fonts (`--ds-font-head`, `--ds-font-sans`,
    `--ds-font-mono`) alone unless asked. For a complete look, also set the colour in the
-   two places `header.php` names it: `<meta name="theme-color">` and the Tailwind
-   `primary` colour.
+   three places `header.php` names it: `<meta name="theme-color">`, the Tailwind `primary`
+   colour, and `primary-dark` (a darker shade of it, which buttons turn to under the mouse).
 5. **Name:** make sure `APP_NAME` in `includes/secrets.php` is right (step 3).
 6. **App manifest:** in `manifest.json` set `name` (the app name), `short_name` (12
    characters or fewer), `theme_color` and `background_color` (the accent or rail colour).
@@ -302,7 +327,8 @@ are happy with it. Commit and push (`handoff step 5: branding`).
    → "Add New Menu Item": Menu Title `Hello`, Parent Menu "Top Level" (or a folder; a
    folder is a row whose Link URL is `#`), Link URL `reports/hello.php` (the file's path
    inside the app, exactly as on disk; no `?` part), then **Add Menu Item**. Administrators
-   get the new row automatically.
+   get the new row automatically. A folder appears in the rail once it has at least one
+   page under it, so a new, empty folder is hidden there until then.
 3. Grant it. **Administration ▸ Roles**: add a role such as `Staff`. **Administration ▸
    Users**: create a test user with that role. **Administration ▸ Role Permissions**: pick
    `Staff` and tick `Hello` (it saves at once).
@@ -325,19 +351,38 @@ test user without the grant shows "Not allowed". Commit and push
 
 Go through this list with the person; tick each item off out loud. On a dev box that
 listens only on `127.0.0.1`, the HTTPS and `APP_URL` items are not needed yet;
-say so, and do the rest. They come back when the hub moves to a server.
+say so, and do the rest. They come back when the hub moves to a server or when it is
+opened to other machines.
 
 - [ ] **Database password:** `DB_PASS` in `includes/secrets.php` is the long random one
       from step 3, never `change-me`, and the MariaDB root password is known only to the
       owner.
+- [ ] **Windows, shared server only: only the right accounts can change the hub's files.**
+      In an administrator PowerShell:
+      `$o = (Get-Acl C:\hub).Owner; icacls C:\hub /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "${o}:(OI)(CI)M"`
+      (this leaves administrators, the system account that runs Apache, and the folder's
+      owner: the person who cloned the hub in step 0, even when IT opens the administrator
+      window). Check first: `(Get-Acl C:\hub).Owner` prints the owner. If it prints
+      `BUILTIN\Administrators`, write the person's account name (`DOMAIN\name` or
+      `COMPUTER\name`, as `whoami` prints it in their normal window) in place of `${o}`,
+      here and in the next item. Why: otherwise any account that signs in to this computer
+      can create files under a folder made at the top of `C:`, and Apache runs that code
+      with system rights. A dev box does not need this.
 - [ ] **`secrets.php` is not readable by everyone.** Linux:
       `sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php`.
       Windows (shared server): in an administrator PowerShell in the clone folder,
-      `icacls includes\secrets.php /inheritance:r /grant:r "Administrators:F" "SYSTEM:R" "${env:USERNAME}:F"`.
+      `$o = (Get-Acl C:\hub).Owner; icacls includes\secrets.php /inheritance:r /grant:r "Administrators:F" "SYSTEM:R" "${o}:F"`
+      (the same owner as in the item above).
 - [ ] **HTTPS if the server is shared**, so passwords do not cross the network in plain
       text: the HTTPS section of
       [docs/install-windows.md](docs/install-windows.md#optional-https-with-a-self-signed-certificate)
       or [docs/install-linux.md](docs/install-linux.md#optional-https-with-a-self-signed-certificate).
+      Address-only sharing (the install guide's quick form) is fine for a quick look.
+      Before people sign in from other computers as a routine, give the hub a name (the
+      install guide's "A server other people use", steps 2–3) and turn on HTTPS, because
+      the HTTPS section needs a name. Until then, say this sentence to the person, as
+      written: "Right now passwords cross the office network unencrypted; fine for a look,
+      not for daily use."
 - [ ] **`APP_URL`** in `includes/secrets.php` (for example `'https://hub.internal'`) when
       the hub sits behind a proxy, or when password-reset and welcome e-mails must carry a
       fixed address. It also stops a forged address from steering reset links elsewhere.
@@ -367,6 +412,61 @@ network. Do not expose it to the internet without a separate hardening pass."
 `/vendor/` on the server give "Not Found"; for a shared server, another computer on the
 network opens the hub at its name (with a padlock if HTTPS is on). Commit and push
 (`handoff step 7: checklist`).
+
+## From here on — menus, people, and asking for pages
+
+Once sign-in works, this is how the hub grows for the rest of its life. Follow it for every
+request after step 7.
+
+**Menus.** Make one top-level folder per area of the business (for example Sales,
+Production, Shipping, Admin) and put the pages under them. **Administration ▸ Menus** adds
+rows and reorders them (drag a row by its handle). A row's Link URL is the file's path
+inside the app, such as `sales/open-orders.php`. A folder is a row whose Link URL is `#`;
+it appears in the rail once it has at least one page under it. Never type a menu id by
+hand: the page picks the next free one. The icon field is optional. Menu rows live in the
+database, not in git, so `git status` may show nothing to commit; the step 7 backup keeps
+them. Commit and push.
+
+**People and roles.** Make one role per job (for example Office, Floor, Managers), not one
+per person. **Administration ▸ Roles** makes the role. **Administration ▸ Users** makes the
+person: pick their role in **Initial Role** on that form, because it starts at "-- No role
+--" and a person with no role sees an empty rail (later, the "Manage roles" icon in their
+row changes it). Until e-mail is set up, the screen shows a temporary password to pass on,
+and they are asked to change it at their first sign-in. **Administration ▸ Role
+Permissions** ticks the pages each role may open; Administrators see everything. To check
+what someone will see, use **View as…** at the bottom of the rail. When someone leaves,
+deactivate the user with the circle-with-a-slash icon in their row (its tooltip says
+"Deactivate user"). Nothing is deleted, so their history stays, and **Restore** on the
+Deactivated tab brings them back. Users and roles live in the database too. Commit and
+push.
+
+**Asking for a page or dashboard.** This is the loop the person repeats: they say what
+they want to see and where the data lives, for example "a page that shows yesterday's
+shipments from our MySQL sales database" or "a dashboard with open orders by customer".
+They can use these ready-made requests, filling in the parts in angle brackets:
+
+> Read docs/building-pages.md, then build a page at `<folder/file.php>` that shows
+> `<what>` from `<where the data lives>` in a hub_grid, starting from the page skeleton.
+> Then walk me through adding its menu row under `<menu folder>` and granting it to
+> `<role>`.
+
+> Read docs/building-pages.md, then build a dashboard page at `<folder/file.php>` with
+> `<three or four things>` from `<where the data lives>`, each as its own hub_grid table,
+> starting from the page skeleton. Then walk me through adding its menu row under
+> `<menu folder>` and granting it to `<role>`.
+
+Make the first page they ask for small (one table, one source), so it works the same day;
+every later page follows the same five steps. For each request, in this order:
+
+1. Confirm the data source and name the table or query you will read. Reads only; for the
+   ERP, that is step 8 and [docs/erp-connections.md](docs/erp-connections.md).
+2. Build the page from the skeleton in [docs/building-pages.md](docs/building-pages.md):
+   a `hub_grid()` table for a list; for a dashboard, several `hub_grid()` tables on one
+   page, each with its own small query.
+3. Add its menu row under the right folder and tick it for the right role (walk the person
+   through **Administration ▸ Menus** and **Role Permissions**, as in step 6).
+4. Show it and ask "Is this what you wanted?"; adjust until it is.
+5. Commit and push.
 
 ## Step 8 — The first ERP pages (read-only)
 
@@ -400,6 +500,8 @@ finds nothing. Commit and push (`handoff step 8: ERP read-only`).
 
 ## After the handoff
 
+- Menus, people, and asking for new pages or dashboards:
+  [From here on](#from-here-on--menus-people-and-asking-for-pages), above.
 - New pages: [docs/building-pages.md](docs/building-pages.md).
 - Reading from the ERP, and what to ask IT: [docs/erp-connections.md](docs/erp-connections.md).
 - PDF, OCR, image and Office-file tools: [docs/tools.md](docs/tools.md).
@@ -407,5 +509,5 @@ finds nothing. Commit and push (`handoff step 8: ERP read-only`).
 - Why the kit is built the way it is: [docs/design-notes.md](docs/design-notes.md).
 - When something breaks: the page usually says why ("Database not reachable", "Not
   allowed", "This page has expired. Reload the page and try again."). `php bin/doctor.php`
-  checks the install; the Apache error log (`C:\Apache24\logs\error.log` or
-  `/var/log/apache2/error.log`) shows PHP errors behind a blank page.
+  checks the install; the Apache error log (`C:\Apache24\logs\error_log`, no dot, or
+  `/var/log/apache2/hub-error.log`) shows PHP errors behind a blank page.

@@ -26,11 +26,12 @@ final class GateTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob($this->tmp . '/{,docs/,bin/}*', GLOB_BRACE) ?: [] as $f) {
+        foreach (glob($this->tmp . '/{,docs/,bin/,vendor/}*', GLOB_BRACE) ?: [] as $f) {
             is_file($f) && unlink($f);
         }
         @rmdir($this->tmp . '/docs');
         @rmdir($this->tmp . '/bin');
+        @rmdir($this->tmp . '/vendor');
         @rmdir($this->tmp);
     }
 
@@ -69,21 +70,58 @@ final class GateTest extends TestCase
         $this->assertSame([1, 1], array_column($hits, 'line'));
     }
 
-    public function test_private_address_ranges_flag(): void
+    public function test_private_address_ranges_flag_but_not_the_example_range(): void
     {
-        $a = '192.168' . '.1.20';
+        $example = '192.168' . '.1.20';
         $b = '172.16' . '.0.1';
         $c = '172.31' . '.255.1';
         $notPrivate = '172.32' . '.0.1';
-        file_put_contents($this->tmp . '/e.js', "var hosts = ['$a', '$b', '$c', '$notPrivate'];\n");
-        $this->assertCount(3, $this->scan());
+        file_put_contents($this->tmp . '/e.js', "var hosts = ['$example', '$b', '$c', '$notPrivate'];\n");
+        $this->assertSame(['172.16' . '.', '172.31' . '.'], array_column($this->scan(), 'match'));
+    }
+
+    public function test_markdown_is_scanned_for_identity_words(): void
+    {
+        file_put_contents($this->tmp . '/docs/guide.md', "# Guide\n\nBuilt for AcmeCorp.\n");
+        $this->assertSame([['file' => 'docs/guide.md', 'line' => 3, 'match' => 'AcmeCorp']], $this->scan());
+    }
+
+    public function test_readme_is_scanned_and_license_is_not(): void
+    {
+        file_put_contents($this->tmp . '/README.md', "Built for AcmeCorp.\n");
+        file_put_contents($this->tmp . '/LICENSE', "Copyright AcmeCorp\n");
+        $this->assertSame(['README.md'], array_column($this->scan(), 'file'));
+    }
+
+    public function test_markdown_may_show_the_example_range_and_a_cdn_sentence(): void
+    {
+        $ip = '192.168' . '.1.50';
+        $sentence = 'No page loads anything from a CD' . 'N.';
+        $source = 'https://cd' . 'n.example.com/lib.js';
+        file_put_contents($this->tmp . '/docs/guide.md', "Open http://$ip/ from another computer.\n$sentence\nDownloaded from $source\n");
+        $this->assertSame([], $this->scan());
+    }
+
+    public function test_a_cdn_host_still_fails_in_code(): void
+    {
+        $source = 'https://cd' . 'n.example.com/lib.js';
+        file_put_contents($this->tmp . '/x.php', "<?php \$u = '$source';\n");
+        file_put_contents($this->tmp . '/x.md', "Downloaded from $source\n");
+        $this->assertSame(['x.php'], array_column($this->scan(), 'file'));
     }
 
     public function test_exempt_prefixes_and_other_extensions_are_skipped(): void
     {
-        file_put_contents($this->tmp . '/docs/x.php', "<?php // acmecorp\n");
+        mkdir($this->tmp . '/vendor');
+        file_put_contents($this->tmp . '/vendor/x.php', "<?php // acmecorp\n");
         file_put_contents($this->tmp . '/notes.txt', "acmecorp\n");
         $this->assertSame([], $this->scan());
+    }
+
+    public function test_code_under_docs_is_scanned(): void
+    {
+        file_put_contents($this->tmp . '/docs/x.php', "<?php // acmecorp\n");
+        $this->assertSame(['docs/x.php'], array_column($this->scan(), 'file'));
     }
 
     public function test_the_local_words_file_is_never_scanned(): void
