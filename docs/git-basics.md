@@ -67,7 +67,9 @@ by hand, for example on a USB stick: it holds passwords, so it is never in git. 
 database is not in git either: the second computer needs its own (step 3 of `HANDOFF.md`)
 or a copy made with `mysqldump`.
 
-Before working on either computer, `git pull`; after, commit and `git push`.
+Before working on either computer, `git pull`; after, commit and `git push`. On a Linux
+server, run the permission lines from section 4 of
+[install-linux.md](install-linux.md#4-folder-permissions) after every `git pull`.
 
 Moving the hub from your own computer to a server for other people is the same idea,
 plus a copy of the database: see "Moving to a server later" in the install guide for

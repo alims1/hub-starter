@@ -80,13 +80,26 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
    "do you agree?" answer your shell cannot give). From a shell that is not elevated, each
    install pops up a Windows permission (UAC) dialog: tell the person to click **Yes**.
    If winget is missing or fails (for example `0x8a15000f`), use the installers directly:
-   the newest `Git-<ver>-64-bit.exe` from <https://git-scm.com/download/win> and the newest
-   `gh_<ver>_windows_amd64.msi` from <https://cli.github.com> (`<ver>` is the version in
-   the file name). In the folder they were saved to, in an administrator PowerShell (or
-   hand the lines to the person):
-   `.\Git-<ver>-64-bit.exe /VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES` and
-   `msiexec /i gh_<ver>_windows_amd64.msi /qn /norestart`. PowerShell returns before they
-   finish: give them about a minute before checking.
+   the newest `Git-<ver>-64-bit.exe`, linked from <https://git-scm.com/install/windows>,
+   and the newest `gh_<ver>_windows_amd64.msi`, linked from <https://cli.github.com>
+   (`<ver>` is the version in the file name). These lines, run in one go, take each link
+   from its page and save the file in the Downloads folder:
+
+   ```powershell
+   $g = [regex]::Match((curl.exe -sSL https://git-scm.com/install/windows) -join "`n", 'https://[^"]+/Git-[0-9.]+-64-bit\.exe').Value
+   curl.exe -sSL -o "$env:USERPROFILE\Downloads\$(Split-Path $g -Leaf)" $g
+   $h = [regex]::Match((curl.exe -sSL https://cli.github.com) -join "`n", 'https://[^"]+_windows_amd64\.msi').Value
+   curl.exe -sSL -o "$env:USERPROFILE\Downloads\$(Split-Path $h -Leaf)" $h
+   ```
+
+   Then, in an administrator PowerShell (or hand the lines to the person), run them by
+   their full path, so the window's starting folder does not matter:
+   `& "$env:USERPROFILE\Downloads\Git-<ver>-64-bit.exe" /VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES`
+   and `msiexec /i "$env:USERPROFILE\Downloads\gh_<ver>_windows_amd64.msi" /qn /norestart`.
+   If someone else's account opens the administrator window, write the person's own
+   folder (for example `C:\Users\<name>\Downloads`) in place of
+   `$env:USERPROFILE\Downloads`.
+   PowerShell returns before they finish: give them about a minute before checking.
    Ubuntu: `sudo apt update && sudo apt install -y git gh` (the person runs it: `sudo` asks
    for their password; `apt update` refreshes the package list first, and `-y` answers
    apt's "Do you want to continue?" with yes).
@@ -100,8 +113,12 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
      (forward slashes work in both PowerShell and Git Bash; in Git Bash a backslash path
      gets mangled). Why `C:/hub`: a normal account may create a folder at the top of `C:`
      and then owns it, so the person can edit the hub's files later; Windows' own folders
-     (such as the IIS web folder) let only administrators write, and a clone made as
-     administrator cannot be edited by the person afterwards.
+     (such as the IIS web folder) let only administrators write. A clone made as
+     administrator belongs to the Administrators group, and git then refuses to work in
+     it from the person's normal window: step 0's own `git status` checkpoint says
+     "detected dubious ownership". Do not run the `safe.directory` command git suggests;
+     have the person run the `setowner` line from step 7's first Windows item now, in an
+     administrator window, which hands the folder back to them.
    - Linux: `sudo mkdir -p /var/www/hub && sudo chown $USER:$USER /var/www/hub` (the person
      runs this line), then `gh repo clone owner/name /var/www/hub`
 6. If this session was started in a different folder, ask the person to close Claude Code,
@@ -147,8 +164,8 @@ A shared server running Ubuntu Server has no screen: the person works on it over
 their PC, this session runs on the server, and every "open `http://localhost/`" checkpoint
 is done from the PC at the server's address (later at the hub's name). The install guide's
 ["A server without a screen"](docs/install-linux.md#a-server-without-a-screen) says how.
-If this session is running on the PC instead, move it to the server and redo step 0 there
-before step 2.
+If this session is running on the PC instead, move it to the server and redo step 0 from
+item 2 (install, sign in, clone) on the server before step 2.
 
 When the person wants to show the hub to someone on another computer, switch the dev box
 to the install guide's "A server other people use" setup; its first paragraph, the quick
@@ -176,8 +193,8 @@ they are right, and they have the IT questions to send.
 Follow [docs/install-windows.md](docs/install-windows.md) or
 [docs/install-linux.md](docs/install-linux.md), sections 1–6. For a dev box add the
 guide's "Your own computer as the dev box" section (listen on this computer only, what to
-do if port 80 is busy). Use "A server other people use" only for a shared server; its
-HTTPS section belongs to step 7.
+do if port 80 is busy). Use "A server other people use" only for a shared server; the
+guide's "Optional: HTTPS with a self-signed certificate" section belongs to step 7.
 Those sections cover Apache (the web server), PHP (the language the hub is written in),
 MariaDB (the database), the web folder pointing at the clone, and the `uploads/` folder.
 
@@ -210,14 +227,17 @@ because the hub's database user does not exist until step 3. On Linux it is
      (then `'/hub'`).
    On Linux also run the permission lines from the install guide
    ([section 4](docs/install-linux.md#4-folder-permissions)). After any edit of
-   `secrets.php`, run the permission lines again: some editors save it as a new file that
-   the web server cannot read, or that every account can read. If the web server cannot
-   read it, every page says "Database not reachable" while doctor still connects, and
-   doctor's last line says `[WARN] secrets.php readable by the web server`.
+   `secrets.php`, run the permission lines from section 4 again: some editors save it as a
+   new file that the web server cannot read, or that every account can read, and doctor's
+   last line then says `[WARN] secrets.php readable by the web server`. If the web server
+   cannot read it, every page also says "Database not reachable" while doctor still
+   connects.
 3. Create the database, its user and the tables. This needs the database's
    administrator ("root") account, so **the person runs it**:
    - Windows: `mysql -u root -p` (it asks for the root password set when installing
-     MariaDB; if `mysql` is not found, use the full path given in the install guide).
+     MariaDB). If `mysql` is not found, use its full path:
+     `& "C:\Program Files\MariaDB 10.11\bin\mysql.exe" -u root -p` (PowerShell needs the
+     `&` to run a program whose path is in quotes).
    - Linux: `sudo mysql`.
 
    Then they paste this block, with your generated password and the real path to the clone
@@ -348,11 +368,11 @@ are happy with it. Commit and push (`handoff step 5: branding`).
    the gate, the header, `hub_grid.php` and the footer); for two folders deep, change
    every `/../` to `/../../`.
 2. Add its menu row. The person, signed in as the administrator: **Administration ▸ Menus**
-   → "Add New Menu Item": Menu Title `Hello`, Parent Menu "Top Level" (or a folder; a
-   folder is a row whose Link URL is `#`), Link URL `reports/hello.php` (the file's path
-   inside the app, exactly as on disk; no `?` part), then **Add Menu Item**. Administrators
-   get the new row automatically. A folder appears in the rail once it has at least one
-   page under it, so a new, empty folder is hidden there until then.
+   → "Add New Menu Item": Menu Title `Hello`, Parent Menu "-- Top Level Menu --" (or a
+   folder; a folder is a row whose Link URL is `#`), Link URL `reports/hello.php` (the
+   file's path inside the app, exactly as on disk; no `?` part), then **Add Menu Item**.
+   Administrators get the new row automatically. A folder appears in the rail once it has
+   at least one page under it, so a new, empty folder is hidden there until then.
 3. Grant it. **Administration ▸ Roles**: add a role such as `Staff`. **Administration ▸
    Users**: create a test user with that role. **Administration ▸ Role Permissions**: pick
    `Staff` and tick `Hello` (it saves at once).
@@ -383,20 +403,26 @@ opened to other machines.
       owner. Linux: root has no password; whoever has `sudo` on the machine is the
       database administrator, so keep `sudo` to the owner (and IT).
 - [ ] **Windows, shared server only: only the right accounts can change the hub's files.**
-      In an administrator PowerShell:
+      In an administrator PowerShell, check the owner first: `(Get-Acl C:\hub).Owner`.
+      If it prints `BUILTIN\Administrators` (the clone was made as administrator), first
+      give the folder to the person, in that administrator window:
+      `icacls C:\hub /setowner "<COMPUTER\name>" /T /C`, with their account name exactly
+      as `whoami` prints it in their normal window (`COMPUTER\name`, or `DOMAIN\name` on
+      a company domain). That also stops git refusing to work in the folder ("dubious
+      ownership"). Then:
       `$o = (Get-Acl C:\hub).Owner; icacls C:\hub /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "${o}:(OI)(CI)M"`
       (this leaves administrators, the system account that runs Apache, and the folder's
       owner: the person who cloned the hub in step 0, even when IT opens the administrator
-      window). Check first: `(Get-Acl C:\hub).Owner` prints the owner. If it prints
-      `BUILTIN\Administrators`, write the person's account name (`DOMAIN\name` or
-      `COMPUTER\name`, as `whoami` prints it in their normal window) in place of `${o}`,
-      here and in the next item. Why: otherwise any account that signs in to this computer
-      can create files under a folder made at the top of `C:`, and Apache runs that code
-      with system rights. A dev box does not need this.
+      window). Why: otherwise any account that signs in to this computer can create files
+      under a folder made at the top of `C:`, and Apache runs that code with system
+      rights. A dev box does not need this lock (the `setowner` line still fixes git's
+      "dubious ownership" there).
 - [ ] **`secrets.php` is not readable by everyone.** Linux: the permission lines from
       step 3 ([install guide section 4](docs/install-linux.md#4-folder-permissions));
       afterwards `ls -l includes/secrets.php` starts with `-rw-r-----` and names
-      `www-data`. Windows (shared server): in an administrator PowerShell in the clone folder,
+      `www-data`, `ls -ld includes` starts with `drwxr-sr-x`, and `php bin/doctor.php`
+      prints no `[WARN]`. Windows (shared server): in an administrator PowerShell in the
+      clone folder,
       `$o = (Get-Acl C:\hub).Owner; icacls includes\secrets.php /inheritance:r /grant:r "Administrators:F" "SYSTEM:R" "${o}:F"`
       (the same owner as in the item above).
 - [ ] **HTTPS if the server is shared**, so passwords do not cross the network in plain
@@ -414,29 +440,32 @@ opened to other machines.
 - [ ] **`APP_URL`** in `includes/secrets.php` (for example `'https://hub.internal'`) when
       the hub sits behind a proxy, or when password-reset and welcome e-mails must carry a
       fixed address. It also stops a forged address from steering reset links elsewhere.
-      Linux: after any edit of `secrets.php`, run the permission lines again (step 3):
-      some editors save it as a new file that the web server cannot read, or that every
-      account can read. If the web server cannot read it, every page says "Database not
-      reachable" while doctor still connects, and doctor's last line says
-      `[WARN] secrets.php readable by the web server`.
+      Linux: after any edit of `secrets.php`, run the permission lines from the install
+      guide's section 4 again: some editors save it as a new file that the web server
+      cannot read, or that every account can read, and doctor's last line then says
+      `[WARN] secrets.php readable by the web server`. If the web server cannot read it,
+      every page also says "Database not reachable" while doctor still connects.
 - [ ] **No test files left:** delete any `phpinfo()` page or scratch script made while
       installing. `git status` lists files that are new.
 - [ ] **Error details off on a shared server.** Ubuntu: already off; check with
       `grep ^display_errors /etc/php/8.3/apache2/php.ini`, which prints
       `display_errors = Off`. If it says `On`, the person runs
       `sudo sed -i 's/^display_errors = On/display_errors = Off/' /etc/php/8.3/apache2/php.ini && sudo systemctl restart apache2`.
-      Windows: in `php.ini` set `display_errors = Off`, then restart Apache.
+      Windows: in `php.ini` set `display_errors = Off` and `display_startup_errors = Off`,
+      then restart Apache.
 - [ ] **Private folders are hidden:** `http://<server>/.git/config`, `http://<server>/tests/`
       and `http://<server>/vendor/` all answer 404 (the install guide's `RedirectMatch` line
-      and the kit's `.htaccess`, which needs `AllowOverride All` and mod_rewrite).
+      and the kit's `.htaccess`, which needs `AllowOverride All` and mod_rewrite). With
+      the HTTPS redirect on, plain `http://` answers with a redirect instead, so check
+      them on `https://hub.internal/` (for example `https://hub.internal/.git/config`).
 - [ ] **E-mail (optional):** password-reset and welcome e-mails stay off until the `SMTP`
       block in `includes/secrets.php` is filled in. Without it, the Users page shows a new
       user's temporary password (or a reset one) on screen for the administrator to pass on.
-      Linux: after any edit of `secrets.php`, run the permission lines again (step 3):
-      some editors save it as a new file that the web server cannot read, or that every
-      account can read. If the web server cannot read it, every page says "Database not
-      reachable" while doctor still connects, and doctor's last line says
-      `[WARN] secrets.php readable by the web server`.
+      Linux: after any edit of `secrets.php`, run the permission lines from the install
+      guide's section 4 again: some editors save it as a new file that the web server
+      cannot read, or that every account can read, and doctor's last line then says
+      `[WARN] secrets.php readable by the web server`. If the web server cannot read it,
+      every page also says "Database not reachable" while doctor still connects.
 - [ ] **Backups:** GitHub keeps the code, not the data. Back up the database on a
       schedule, for example `mysqldump -u hub -p --result-file=<backup folder>/hub.sql hub`
       (works on both systems; in PowerShell a `>` would garble the file), to a place outside
@@ -525,7 +554,10 @@ build pages on their own data (step 6) and the hub is complete without this step
    person to have IT open the one port from the hub machine if the connection is refused.
 3. Write `includes/erp.php`: it reads the secrets, opens the connection once, and returns
    `$erp`. Prove it with a throwaway script that lists the tables (or the API's metadata)
-   and prints five rows of the order table; delete the script afterwards.
+   and prints five rows of the order table; delete the script afterwards. On Linux, then
+   run the three permission lines from the install guide's
+   [section 4](docs/install-linux.md#4-folder-permissions) again: `erp.php` is a new file
+   in `includes/`, and item 1 edited `secrets.php`.
 4. Check three rows against a screen in the ERP with the person before trusting a table
    name: the card's names are starting points, and every site has customisations.
 5. Build the four pages in section 5 of the ERP guide, one at a time, each with its menu
@@ -535,7 +567,8 @@ build pages on their own data (step 6) and the hub is complete without this step
 
 **Checkpoint:** the person opens **Open Orders** in the rail and the numbers match what
 the ERP shows for the same order; `grep -ri "insert\|update\|delete" includes/erp.php`
-finds nothing. Commit and push (`handoff step 8: ERP read-only`).
+finds nothing; `php bin/doctor.php` prints no `[WARN]`. Commit and push
+(`handoff step 8: ERP read-only`).
 
 ---
 

@@ -21,7 +21,9 @@ Ubuntu Server has no desktop and no browser, so the person works on it from thei
    answer `yes`, then type the account's password.
 2. **Run Claude Code on the server,** in that SSH window: install it there with
    `curl -fsSL https://claude.ai/install.sh | bash`, then start it with `claude` (inside
-   `/var/www/hub` once the clone exists). Every command Claude runs then runs on the
+   `/var/www/hub` once the clone exists). If it says `claude: command not found`, type
+   `exit`, run the same `ssh` line again, and then `claude`. (Ubuntu adds the new folder
+   to the search path when you sign in.) Every command Claude runs then runs on the
    server. On its first start it asks the person to sign in; with no browser on the server
    it shows a web address to open on the PC; after signing in there, the page shows a code
    to paste back into the SSH window.
@@ -43,13 +45,14 @@ Ubuntu Server has no desktop and no browser, so the person works on it from thei
 
 ```bash
 sudo apt update
-sudo apt install apache2 php8.3 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-mbstring php8.3-curl php8.3-gd php8.3-xml mariadb-server
+sudo apt install -y apache2 php8.3 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-mbstring php8.3-curl php8.3-gd php8.3-xml mariadb-server
 ```
 
-`php8.3-mysql` gives PHP its MariaDB connection, `php8.3-gd` lets `bin/make_icons.php`
-draw the app icons, and `openssl`, `json` and `fileinfo` are built into PHP already.
-Check with `php -m`: the list must include `curl`, `gd`, `mbstring`, `mysqli` and
-`openssl`.
+`-y` answers apt's "Do you want to continue?" with yes, so a line pasted after it is not
+taken as the answer. `php8.3-mysql` gives PHP its MariaDB connection, `php8.3-gd` lets
+`bin/make_icons.php` draw the app icons, and `openssl`, `json` and `fileinfo` are built
+into PHP already. Check with `php -m`: the list must include `curl`, `gd`, `mbstring`,
+`mysqli` and `openssl`.
 
 ## 2. Secure the database server
 
@@ -62,7 +65,8 @@ It asks a few questions. Press Enter for the current root password (there is non
 root password, and `Y` to everything else (remove anonymous users, disallow remote root
 login, remove the test database, reload). On Ubuntu the database administrator signs in
 with `sudo mysql`, using the computer's own login, so there is no separate root password
-to lose.
+to lose. Ubuntu's MariaDB also listens only on this computer (`bind-address = 127.0.0.1`
+in its settings), so no other machine on the network can reach the database.
 
 ## 3. Point Apache at the clone
 
@@ -124,25 +128,32 @@ chmod 775 uploads
 ```
 
 Once step 3 of `HANDOFF.md` has created `includes/secrets.php`, let only you and Apache
-read it. These are **the permission lines**:
+read it, and keep Apache from changing the hub's code. These are **the permission lines**:
 
 ```bash
 cd /var/www/hub
-sudo chgrp www-data includes && sudo chmod g+s includes
-sudo chgrp www-data includes/secrets.php
-chmod 640 includes/secrets.php
+sudo chgrp www-data includes && sudo chmod 2755 includes
+sudo chmod -R g-w includes
+sudo chgrp www-data includes/secrets.php && sudo chmod 640 includes/secrets.php
 ```
 
-- The first permission line gives the `includes/` folder the web server's group, and new
-  files in `includes/` get that group automatically, so a rewritten `secrets.php` keeps it.
-- The second gives `secrets.php` itself to the web server's group, so Apache can read it.
-- The third lets you change the file and Apache read it, and shuts every other account out.
+- The first gives the `includes/` folder the web server's group. The `2` in `2755` makes
+  new files in it get that group too, so a rewritten `secrets.php` keeps it; `755` lets
+  only you add, rename or delete files there.
+- The second (`-R`: in every subfolder too) exists because Ubuntu's umask gives new and
+  git-updated files group write, and Apache must never be able to rewrite the code it
+  runs.
+- The third gives `secrets.php` itself to the web server's group, lets you change it and
+  Apache read it, and shuts every other account out.
 
-`php bin/doctor.php` then shows `[ok] secrets.php readable by the web server`. After any
-edit of `secrets.php`, run the permission lines again: some editors save it as a new file
-that the web server cannot read, or that every account can read. If the web server cannot
-read it, every page says "Database not reachable" while doctor still connects, and
-doctor's last line says `[WARN] secrets.php readable by the web server`.
+`php bin/doctor.php` then shows `[ok] includes/ not writable by the web server` and
+`[ok] secrets.php readable by the web server`. Run the three lines again after every
+`git pull` on the server: git, like some editors, writes the files it changes anew, with
+group write, and doctor says `[WARN] includes/ writable by the web server` until you do.
+Run them again after any edit of `secrets.php` too: some editors save it as a new file
+that the web server cannot read, or that every account can read, and doctor's last line
+then says `[WARN] secrets.php readable by the web server`. If the web server cannot read
+it, every page also says "Database not reachable" while doctor still connects.
 
 ## 5. Time zone (optional)
 
@@ -231,7 +242,8 @@ server on the network. Nothing is lost:
 4. Run `php bin/doctor.php` on the server and go through step 7 of `HANDOFF.md` there.
 
 From then on the dev box keeps its own copy: build and test there, commit and push, and on
-the server `git pull` (see [git-basics.md](git-basics.md#a-second-computer)).
+the server `git pull` (see [git-basics.md](git-basics.md#a-second-computer)), then the
+permission lines from section 4.
 
 ## The hub in a sub-folder instead
 
@@ -254,7 +266,7 @@ Then set `'HUB_BASE' => '/hub'` in `includes/secrets.php`. The address becomes
 **The quick form: the address only.** To let another computer open the hub (for example,
 to show it to a colleague), three things are enough: on a dev box change
 `Listen 127.0.0.1:80` back to `Listen 80` in `/etc/apache2/ports.conf`, open the firewall
-as in step 4 below, and restart Apache. On a dev box the person runs:
+as in item 4 below, and restart Apache. On a dev box the person runs:
 
 ```bash
 sudo sed -i 's/^Listen 127\.0\.0\.1:80$/Listen 80/' /etc/apache2/ports.conf
@@ -265,12 +277,12 @@ If the hub was moved to port 8080, use
 `sudo sed -i 's/^Listen 127\.0\.0\.1:8080$/Listen 8080/' /etc/apache2/ports.conf` instead,
 and the other person opens `http://<address>:8080/`.
 
-The other person then opens `http://<address>/` with the address from step 1, for example
-`http://192.168.1.50/` (a laptop's address can change from day to day; run `ip -4 addr`
-again if it stops answering). Steps 2 and 3, a name and the DNS record or hosts-file lines
-behind it, are for when several people will use the hub. Passwords then cross the network unencrypted:
-fine for a look, not for daily use (step 7 of `HANDOFF.md` says when to add a name and
-HTTPS).
+The other person then opens `http://<address>/` with the address (the `ip -4 addr` line,
+item 1 below), for example `http://192.168.1.50/` (a laptop's address can change from day
+to day; run `ip -4 addr` again if it stops answering). Items 2 and 3, a name and the DNS
+record or hosts-file lines behind it, are for when several people will use the hub.
+Passwords then cross the network unencrypted: fine for a look, not for daily use (step 7
+of `HANDOFF.md` says when to add a name and HTTPS).
 
 The full setup gives the hub a name people can remember:
 
@@ -425,14 +437,17 @@ on the server.
 6. **Trust the certificate on each computer**, or every browser shows a warning. Copy
    `/etc/ssl/hub/hub.crt` to it. Windows: double-click it → Install Certificate → Local
    Machine → "Place all certificates in the following store" → Trusted Root Certification
-   Authorities → Finish. Ubuntu:
+   Authorities → Finish. Ubuntu, in the folder it was copied to:
    `sudo cp hub.crt /usr/local/share/ca-certificates/hub.crt && sudo update-ca-certificates`.
+   On the server itself the file is already there, and trusting it lets
+   `curl https://hub.internal/` work on the server too:
+   `sudo cp /etc/ssl/hub/hub.crt /usr/local/share/ca-certificates/hub.crt && sudo update-ca-certificates`.
 7. Set `'APP_URL' => 'https://hub.internal'` in `includes/secrets.php`, so e-mailed links
-   use the HTTPS address. After any edit of `secrets.php`, run the permission lines again
-   (section 4): some editors save it as a new file that the web server cannot read, or
-   that every account can read. If the web server cannot read it, every page says
-   "Database not reachable" while doctor still connects, and doctor's last line says
-   `[WARN] secrets.php readable by the web server`.
+   use the HTTPS address. After any edit of `secrets.php`, run the permission lines from
+   section 4 again: some editors save it as a new file that the web server cannot read, or
+   that every account can read, and doctor's last line then says
+   `[WARN] secrets.php readable by the web server`. If the web server cannot read it,
+   every page also says "Database not reachable" while doctor still connects.
 
 Renew the certificate (repeat 1, 5 and 6) before it expires in about two years.
 
@@ -446,5 +461,6 @@ Renew the certificate (repeat 1, 5 and 6) before it expires in about two years.
 | "Access denied for user 'hub'@'127.0.0.1'" | Set `'DB_HOST' => 'localhost'` in `includes/secrets.php` (PHP then uses the local socket), or create the same user for that address: `CREATE USER 'hub'@'127.0.0.1' IDENTIFIED BY '…'; GRANT ALL ON hub.* TO 'hub'@'127.0.0.1';` |
 | `uploads/ writable` fails | Repeat section 4. |
 | The browser card says `(using password: NO)` after `Access denied for user 'hub'@'localhost'`, while `php bin/doctor.php` says `[ok]` for the database | Apache cannot read `includes/secrets.php` (doctor's `secrets.php readable by the web server` line says `[WARN]`). Run the permission lines from section 4 again. The Apache error log, `/var/log/apache2/hub-error.log`, shows `Permission denied` for `secrets.php`. |
+| doctor says `[WARN] includes/ writable by the web server` | Files in `includes/`, or the folder itself, can be changed by the web server, usually after a `git pull`. Run the permission lines from section 4 again. |
 | A card titled "Base path mismatch" | `HUB_BASE` in `includes/secrets.php` is not the folder the hub is served from: `''` for the web root, `'/hub'` for the sub-folder setup. |
 | A page works on Windows but "file not found" on Linux | Linux file names are case-sensitive: `Reports/Sales.php` and `reports/sales.php` are different files. Match the case in includes and menu addresses. |

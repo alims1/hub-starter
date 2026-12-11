@@ -232,9 +232,10 @@ Never insert a menu row with a `p_id` you picked yourself; the page does it for 
    page).
 2. Under **Add New Menu Item** fill in:
    - **Menu Title**: what the rail shows, for example `Suppliers`;
-   - **Parent Menu**: "Top Level", or the folder it belongs in. A folder is a row whose
-     Link URL is `#`; add the folder first if you need one. Menus go at most three levels
-     deep;
+   - **Parent Menu**: "-- Top Level Menu --", or the folder it belongs in. A folder is a
+     row whose Link URL is `#`; add the folder first if you need one. A folder appears in
+     the rail once it has at least one page under it, so a new, empty folder is hidden
+     there until then. Menus go at most three levels deep;
    - **Link URL**: the file's path inside the app, exactly as on disk, for example
      `purchasing/suppliers.php` (no `?` part);
    - **Search keywords** (optional): other words Ctrl+K search should match, such as

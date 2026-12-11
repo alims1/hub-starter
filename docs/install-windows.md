@@ -134,7 +134,22 @@ PowerShell returns before the installer finishes: give it about a minute.
    HeidiSQL). PowerShell returns at once; the install is done when `Get-Service MariaDB`
    says `Running` (about a minute; if no such service appears, check that the line ran as
    administrator and that the path is right).
-3. Add the MariaDB `bin` folder to the system PATH so the `mysql` command works. **(admin)**
+3. **Keep the database on this computer.** The installer lets MariaDB answer on every
+   network (and adds a firewall rule for it), but only the hub, on this same computer,
+   talks to it, so one line in its settings file closes it to everything else. This block
+   adds `bind-address=127.0.0.1` under `[mysqld]` in
+   `C:\Program Files\MariaDB 10.11\data\my.ini` (the folder is named after the version)
+   and restarts MariaDB. **(admin)** Paste it in one go; pasting it twice does no harm:
+
+   ```powershell
+   $f = 'C:\Program Files\MariaDB 10.11\data\my.ini'
+   (Get-Content $f) -notmatch '^bind-address' -replace '^\[mysqld\]$', "[mysqld]`r`nbind-address=127.0.0.1" | Set-Content $f
+   Restart-Service MariaDB
+   ```
+
+   Check: `Get-NetTCPConnection -LocalPort 3306 -State Listen` shows only `127.0.0.1`
+   under `LocalAddress` (before the change it showed `0.0.0.0` and `::`).
+4. Add the MariaDB `bin` folder to the system PATH so the `mysql` command works. **(admin)**
    The folder is named after the version, for example `C:\Program Files\MariaDB 10.11\bin`:
 
    ```powershell
@@ -142,18 +157,37 @@ PowerShell returns before the installer finishes: give it about a minute.
    [Environment]::SetEnvironmentVariable('Path', "$p;C:\Program Files\MariaDB 10.11\bin", 'Machine')
    ```
 
+   Until a terminal is restarted, call it by its full path:
+   `& "C:\Program Files\MariaDB 10.11\bin\mysql.exe" -u root -p` (PowerShell needs the `&`
+   to run a program whose path is in quotes).
+
 **MySQL instead:** <https://dev.mysql.com/downloads/> → MySQL Community Server (8.4 LTS) →
 the Windows MSI installer. Set a root password the same way; MySQL Workbench is its table
 viewer. Everything in the hub works the same on MySQL 8.
 
 ## 4. Apache
 
-1. Open <https://www.apachelounge.com/download/> and download the current Win64 zip,
-   named like `httpd-2.4.x-<build date>-Win64-VS18.zip` (VS18 or whatever the page
-   currently offers; take the newest). Extract it so that `C:\Apache24\bin\httpd.exe`
-   exists.
-   The zip holds an `Apache24` folder plus a few loose files, and a normal account may not
-   write loose files into `C:\`, so extract to a temporary folder and move the folder:
+1. Download the current Win64 zip from <https://www.apachelounge.com/download/>, named
+   like `httpd-2.4.x-<build date>-Win64-VS18.zip` (VS18 or whatever the page currently
+   offers; take the newest). The page's links leave out the site's address, so the lines
+   below put it in front; next to each zip sits a `.zip.txt` with its checksums. Run these
+   four lines in one go; the last one must print `True`:
+
+   ```powershell
+   $a = [regex]::Match((curl.exe -sSL https://www.apachelounge.com/download/) -join "`n", 'href="(/download/[^"]+/httpd-[^"]+-Win64-VS\d+\.zip)"').Groups[1].Value
+   $zip = "$env:USERPROFILE\Downloads\$(Split-Path $a -Leaf)"
+   curl.exe -sSL -o $zip "https://www.apachelounge.com$a"
+   ((curl.exe -sSL "https://www.apachelounge.com$a.txt") -join "`n") -match (Get-FileHash $zip -Algorithm SHA256).Hash
+   ```
+
+   If your script cannot download it, ask the person to download the Win64 zip in their
+   browser and tell you where it was saved.
+
+   Then extract it so that `C:\Apache24\bin\httpd.exe` exists. The zip is in the
+   Downloads folder (`<zip>` below is its full path, for example
+   `$env:USERPROFILE\Downloads\httpd-2.4.x-<build date>-Win64-VS18.zip`). It holds an
+   `Apache24` folder plus a few loose files, and a normal account may not write loose
+   files into `C:\`, so extract to a temporary folder and move the folder:
 
    ```powershell
    Expand-Archive <zip> -DestinationPath $env:TEMP\apache
@@ -242,10 +276,11 @@ Do these three things differently from a shared server:
 1. **Listen only on this computer.** In `C:\Apache24\conf\httpd.conf` change `Listen 80`
    to `Listen 127.0.0.1:80` (section 4.2 already says to); if Apache is already running,
    `Restart-Service Apache2.4` **(admin)**. Nothing else on the office or home Wi-Fi can
-   then reach the hub, no firewall rule is needed, and the "A server other people use"
-   section does not apply. Undo this when the hub moves to a server (next section), or
-   when the person wants to show it on another computer (the quick form at the start of
-   "A server other people use").
+   then reach the hub, no firewall rule is needed (the database step above already keeps
+   MariaDB on this computer only), and the "A server other people use" section does not
+   apply. Undo this when the hub moves to a server (next section), or when the person
+   wants to show it on another computer (the quick form at the start of "A server other
+   people use").
 2. **If port 80 is taken** ("Address already in use"), do not fight the other program: use
    `Listen 127.0.0.1:8080` and open `http://localhost:8080/` instead. Nothing in the hub
    cares about the port; only the address the person types changes. To see what is
@@ -306,13 +341,13 @@ Then set `'HUB_BASE' => '/hub'` in `includes/secrets.php`. The address becomes
 **The quick form: the address only.** To let another computer open the hub (for example,
 to show it to a colleague), three things are enough: on a dev box change
 `Listen 127.0.0.1:80` back to `Listen 80` in `C:\Apache24\conf\httpd.conf`, add the
-firewall rule from step 4 below, and `Restart-Service Apache2.4` **(admin)**. The other
-person then opens `http://<address>/` with the address from step 1, for example
-`http://192.168.1.50/` (a laptop's address can change from day to day; run `ipconfig`
-again if it stops answering). Steps 2 and 3, a name and the DNS record or hosts-file
-lines behind it, are for when several people will use the hub. Passwords then cross the
-network unencrypted: fine for a look, not for daily use (step 7 of `HANDOFF.md` says when
-to add a name and HTTPS).
+firewall rule from item 4 below, and `Restart-Service Apache2.4` **(admin)**. The other
+person then opens `http://<address>/` with the address (the `ipconfig` line, item 1
+below), for example `http://192.168.1.50/` (a laptop's address can change from day to
+day; run `ipconfig` again if it stops answering). Items 2 and 3, a name and the DNS
+record or hosts-file lines behind it, are for when several people will use the hub.
+Passwords then cross the network unencrypted: fine for a look, not for daily use (step 7
+of `HANDOFF.md` says when to add a name and HTTPS).
 
 The full setup gives the hub a name people can remember, and lets them in through the
 firewall:

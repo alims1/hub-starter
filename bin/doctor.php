@@ -22,10 +22,12 @@ if (PHP_SAPI === 'cli') {
         echo ($r['ok'] ? '[ok]' : '[FAIL]') . " {$r['name']} - {$r['detail']}\n";
         $failed = $failed || !$r['ok'];
     }
-    // A warning, not a failure: the web page shows the same problem as "Database not reachable".
-    $s = doctor_secrets_check(doctor_secrets_file());
-    if ($s !== null) {
-        echo ($s['ok'] ? '[ok]' : '[WARN]') . " {$s['name']} - {$s['detail']}\n";
+    // Warnings, not failures: doctor's own checks pass either way. The secrets.php line stays
+    // last, because the docs point the person at doctor's last line.
+    foreach ([doctor_includes_check(__DIR__ . '/../includes'), doctor_secrets_check(doctor_secrets_file())] as $s) {
+        if ($s !== null) {
+            echo ($s['ok'] ? '[ok]' : '[WARN]') . " {$s['name']} - {$s['detail']}\n";
+        }
     }
     exit($failed ? 1 : 0);
 }

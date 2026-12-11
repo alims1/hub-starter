@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 
+/** The web server's group: www-data on Debian and Ubuntu, apache on Red Hat. */
+const DOCTOR_WEB_GROUPS = ['www-data', 'apache'];
+
 /** True when the requested path sits under the configured base folder. */
 function doctor_base_ok(string $hubBase, string $requestPath): bool
 {
@@ -71,9 +74,10 @@ function doctor_secrets_file(): string
 }
 
 /**
- * Whether Apache can read secrets.php (Linux; the command line only). An editor that writes
- * a new file gives it the editor's group, Apache can no longer read it, and every page says
- * "Database not reachable" while doctor, run as the owner, still connects.
+ * Whether Apache, and no other account, can read secrets.php (Linux; the command line only).
+ * An editor that writes a new file can give it the editor's group, so Apache can no longer
+ * read it and every page says "Database not reachable" while doctor, run as the owner, still
+ * connects; or a mode every account can read, which nothing on the page shows.
  *
  * @return array{name:string,ok:bool,detail:string}|null null = skipped: Windows has no file
  *         groups, and before step 3 there is no secrets.php yet
@@ -93,8 +97,9 @@ function doctor_secrets_check(string $file, string $osFamily = PHP_OS_FAMILY): ?
 }
 
 /**
- * The verdict for a file group and its permission bits: ok when the web server's group
- * (www-data on Debian and Ubuntu, apache on Red Hat) can read it, or every account can.
+ * The verdict for a file group and its permission bits: ok when the web server's group can
+ * read it and other accounts cannot. A file every account can read is a warning too: an
+ * editor that saves a new file, or a plain `cp`, leaves it that way, and the hub still works.
  *
  * @return array{name:string,ok:bool,detail:string}
  */
@@ -103,14 +108,98 @@ function doctor_secrets_verdict(string $group, int $perms): array
     $name = 'secrets.php readable by the web server';
     $mode = sprintf('%03o', $perms & 0777);
     if ($perms & 0004) {
-        return ['name' => $name, 'ok' => true, 'detail' => "mode $mode, every account can read it"];
+        return ['name' => $name, 'ok' => false, 'detail' => "group $group, mode $mode, so every account on this machine"
+            . ' can read it: run the permission lines (install guide, section 4)'];
     }
-    if (in_array($group, ['www-data', 'apache'], true) && ($perms & 0040)) {
+    if (in_array($group, DOCTOR_WEB_GROUPS, true) && ($perms & 0040)) {
         return ['name' => $name, 'ok' => true, 'detail' => "group $group, mode $mode"];
     }
     return ['name' => $name, 'ok' => false, 'detail' => "group $group, mode $mode: Apache cannot read it, so every page says"
         . ' "Database not reachable". In the clone folder run:'
-        . ' sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php'];
+        . ' sudo chgrp www-data includes/secrets.php && sudo chmod 640 includes/secrets.php'];
+}
+
+/**
+ * Whether the web server can change the hub's code in includes/ (Linux; the command line
+ * only). Ubuntu's umask gives new and git-updated files group write, so in a folder that
+ * belongs to the web server's group, Apache could rewrite the PHP every page runs. Looks at
+ * the folder and everything under it, subfolders included, as the permission lines'
+ * `chmod -R g-w includes` does; names starting with a dot are skipped.
+ *
+ * @return array{name:string,ok:bool,detail:string}|null null = skipped: Windows has no file groups
+ */
+function doctor_includes_check(string $dir, string $osFamily = PHP_OS_FAMILY): ?array
+{
+    if ($osFamily === 'Windows' || !is_dir($dir)) {
+        return null;
+    }
+    clearstatcache();
+    $groupNames = [];
+    $stat = static function (string $path) use (&$groupNames): ?array {
+        $gid = @filegroup($path);
+        $perms = @fileperms($path);
+        if ($gid === false || $perms === false) {
+            return null;
+        }
+        $groupNames[$gid] ??= doctor_group_name($gid);
+        return [$groupNames[$gid], $perms];
+    };
+    $folder = $stat($dir);
+    if ($folder === null) {
+        return null;
+    }
+    $entries = [];
+    $walk = static function (string $path, string $rel) use (&$walk, &$entries, $stat): void {
+        foreach (scandir($path) ?: [] as $f) {
+            if ($f[0] === '.') {
+                continue;   // also skips . and ..; the kit ships no dot files in includes/
+            }
+            $p = $path . '/' . $f;
+            $e = $stat($p);
+            if ($e !== null) {
+                $entries[$rel . $f] = $e;
+            }
+            if (is_dir($p) && !is_link($p)) {
+                $walk($p, $rel . $f . '/');
+            }
+        }
+    };
+    $walk($dir, '');
+    return doctor_includes_verdict($folder[0], $folder[1], $entries);
+}
+
+/** True when the web server may write: group write in the web server's group, or write for every account. */
+function doctor_web_writable(string $group, int $perms): bool
+{
+    return ($perms & 0002) !== 0 || (in_array($group, DOCTOR_WEB_GROUPS, true) && ($perms & 0020) !== 0);
+}
+
+/**
+ * The verdict for includes/ and what is under it.
+ *
+ * @param array<string, array{0:string,1:int}> $entries path inside includes/ => [group, permission bits]
+ * @return array{name:string,ok:bool,detail:string}
+ */
+function doctor_includes_verdict(string $group, int $perms, array $entries = []): array
+{
+    $writable = [];
+    if (doctor_web_writable($group, $perms)) {
+        $writable[] = sprintf('the folder (group %s, mode %o)', $group, $perms & 07777);
+    }
+    foreach ($entries as $name => [$g, $p]) {
+        if (doctor_web_writable($g, $p)) {
+            $writable[] = sprintf('%s (group %s, mode %o)', $name, $g, $p & 07777);
+        }
+    }
+    if ($writable === []) {
+        return ['name' => 'includes/ not writable by the web server', 'ok' => true,
+            'detail' => sprintf('group %s, mode %o', $group, $perms & 07777)];
+    }
+    $more = count($writable) > 3 ? ' and ' . (count($writable) - 3) . ' more' : '';
+    return ['name' => 'includes/ writable by the web server', 'ok' => false,
+        'detail' => implode(', ', array_slice($writable, 0, 3)) . $more
+            . ': Apache could rewrite the code every page runs. In the clone folder run the permission lines'
+            . ' (install guide, section 4)'];
 }
 
 /** A group id's name, or the id itself when the name cannot be found. */
