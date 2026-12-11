@@ -355,10 +355,13 @@ above (here `hub.internal`).
 
    ```powershell
    mkdir C:\Apache24\conf\ssl
-   C:\Apache24\bin\openssl.exe req -x509 -nodes -days 825 -newkey rsa:2048 -keyout C:\Apache24\conf\ssl\hub.key -out C:\Apache24\conf\ssl\hub.crt -subj "/CN=hub.internal" -addext "subjectAltName=DNS:hub.internal" -addext "extendedKeyUsage=serverAuth"
+   C:\Apache24\bin\openssl.exe req -x509 -nodes -days 825 -newkey rsa:2048 -keyout C:\Apache24\conf\ssl\hub.key -out C:\Apache24\conf\ssl\hub.crt -subj "/CN=hub.internal" -addext "subjectAltName=DNS:hub.internal" -addext "extendedKeyUsage=serverAuth" -addext "basicConstraints=critical,CA:FALSE"
    ```
 
    Browsers ignore the plain name (`CN`) and check `subjectAltName`, so keep that part.
+   `CA:FALSE` marks it as a site certificate: without it OpenSSL makes a certificate
+   authority (CA) certificate, which Apache warns about at every start and Firefox refuses
+   to accept for a site.
    If `openssl.exe` says it cannot find a configuration file, first run
    `$env:OPENSSL_CONF = 'C:\Apache24\conf\openssl.cnf'`. Running it in Git Bash instead?
    Put `MSYS_NO_PATHCONV=1` in front of the command, or Git Bash rewrites `/CN=…` into a

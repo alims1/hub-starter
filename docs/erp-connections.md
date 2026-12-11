@@ -34,28 +34,33 @@ installing anything, because getting access can take days while the install take
 
 ## 2. Questions for IT (fill the card's answers in first)
 
-Give the person this list to send. Replace the bracketed parts from the ERP's card.
+Give the person this list to send. Replace the bracketed parts from the ERP's card. Keep
+question 1 even when the ERP is known: IT's answer confirms it. When the ERP is not known,
+leave out its "As far as we know" part.
 
-> We are setting up an internal dashboard hub that **only reads** from [ERP name]. It will
-> run on [this computer / server name] on our office network.
+> We are setting up an internal dashboard hub on our office network that **only reads**
+> from [ERP name, or "our business system"]. It will run on [this computer / server name
+> (the name or address chosen in HANDOFF.md step 2; say "a computer on our network" if
+> not chosen yet)].
 >
-> 1. Is [ERP name] installed on our own server or hosted? If hosted, by whom?
-> 2. Which database does it use ([engine from the card]), and what is the server name and
->    port?
-> 3. Can you create a **read-only** database login for the hub (SELECT only, on
+> 1. Which system is this and what database is underneath? (As far as we know: [ERP name]
+>    on [engine from the card].)
+> 2. Is it installed on our own server or hosted? If hosted, by whom?
+> 3. What is the database server's name, and which port does it use?
+> 4. Can you create a **read-only** database login for the hub (SELECT only, on
 >    [tables or schema from the card]), or an ODBC data source that uses one? If direct
 >    database access is not allowed, is there a reporting copy (replica, data warehouse,
 >    "BI database", nightly export) we can read instead?
-> 4. If the system is cloud-hosted: does our licence include the [API / connector name from
+> 5. If the system is cloud-hosted: does our licence include the [API / connector name from
 >    the card]? Is there a cost for an extra "integration user" or API licence, and who
 >    issues the credentials?
-> 5. Are there hours we must avoid (month-end close, nightly posting, backups)?
-> 6. Who owns the customer, item and order data, and is there any field we must not show
+> 6. Are there hours we must avoid (month-end close, nightly posting, backups)?
+> 7. Who owns the customer, item and order data, and is there any field we must not show
 >    (costs, margins, employee pay)?
-> 7. Can you open the firewall from [hub machine] to the database or API, on that port
+> 8. Can you open the firewall from [hub machine] to the database or API, on that port
 >    only?
 
-Tell the person: the answers to 2, 3 and 4 decide whether the hub connects directly, through
+Tell the person: the answers to 3, 4 and 5 decide whether the hub connects directly, through
 a reporting copy, or through the ERP's web API. All three work; direct is simplest.
 
 ## 3. The three ways in, and what each costs

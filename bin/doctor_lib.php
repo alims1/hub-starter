@@ -62,3 +62,71 @@ function doctor_checks(?\mysqli $c, string $requestPath = '', ?string $connectEr
 
     return $out;
 }
+
+/** The secrets file the hub reads: HUB_SECRETS_FILE when set, else includes/secrets.php. */
+function doctor_secrets_file(): string
+{
+    $file = getenv('HUB_SECRETS_FILE');
+    return $file !== false && $file !== '' ? $file : __DIR__ . '/../includes/secrets.php';
+}
+
+/**
+ * Whether Apache can read secrets.php (Linux; the command line only). An editor that writes
+ * a new file gives it the editor's group, Apache can no longer read it, and every page says
+ * "Database not reachable" while doctor, run as the owner, still connects.
+ *
+ * @return array{name:string,ok:bool,detail:string}|null null = skipped: Windows has no file
+ *         groups, and before step 3 there is no secrets.php yet
+ */
+function doctor_secrets_check(string $file, string $osFamily = PHP_OS_FAMILY): ?array
+{
+    if ($osFamily === 'Windows' || !is_file($file)) {
+        return null;
+    }
+    clearstatcache(true, $file);
+    $gid = @filegroup($file);
+    $perms = @fileperms($file);
+    if ($gid === false || $perms === false) {
+        return null;
+    }
+    return doctor_secrets_verdict(doctor_group_name($gid), $perms);
+}
+
+/**
+ * The verdict for a file group and its permission bits: ok when the web server's group
+ * (www-data on Debian and Ubuntu, apache on Red Hat) can read it, or every account can.
+ *
+ * @return array{name:string,ok:bool,detail:string}
+ */
+function doctor_secrets_verdict(string $group, int $perms): array
+{
+    $name = 'secrets.php readable by the web server';
+    $mode = sprintf('%03o', $perms & 0777);
+    if ($perms & 0004) {
+        return ['name' => $name, 'ok' => true, 'detail' => "mode $mode, every account can read it"];
+    }
+    if (in_array($group, ['www-data', 'apache'], true) && ($perms & 0040)) {
+        return ['name' => $name, 'ok' => true, 'detail' => "group $group, mode $mode"];
+    }
+    return ['name' => $name, 'ok' => false, 'detail' => "group $group, mode $mode: Apache cannot read it, so every page says"
+        . ' "Database not reachable". In the clone folder run:'
+        . ' sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php'];
+}
+
+/** A group id's name, or the id itself when the name cannot be found. */
+function doctor_group_name(int $gid): string
+{
+    if (function_exists('posix_getgrgid')) {
+        $g = posix_getgrgid($gid);
+        if (is_array($g) && isset($g['name'])) {
+            return (string) $g['name'];
+        }
+    }
+    foreach (@file('/etc/group', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        $f = explode(':', $line);
+        if (isset($f[2]) && $f[2] === (string) $gid) {
+            return $f[0];
+        }
+    }
+    return (string) $gid;
+}

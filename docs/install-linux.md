@@ -8,6 +8,36 @@ The hub itself is the clone from step 0 of `HANDOFF.md`, in `/var/www/hub`.
 
 **For the Claude session:** lines starting with `sudo` ask for the person's password, so
 the person runs them (your shell cannot answer the prompt). Group them so they paste once.
+A block that writes a file (`sudo tee … <<'EOF'`) is pasted whole, down to its last line,
+`EOF`, which must stay at the start of its line.
+
+## A server without a screen
+
+Ubuntu Server has no desktop and no browser, so the person works on it from their own PC:
+
+1. **Connect from the PC.** In a terminal on the PC (PowerShell on Windows, Terminal on a
+   Mac) the person runs `ssh you@server`: their account on the server and its address, for
+   example `ssh owner@192.168.1.50`. The first time, ssh asks whether to trust the server:
+   answer `yes`, then type the account's password.
+2. **Run Claude Code on the server,** in that SSH window: install it there with
+   `curl -fsSL https://claude.ai/install.sh | bash`, then start it with `claude` (inside
+   `/var/www/hub` once the clone exists). Every command Claude runs then runs on the
+   server. On its first start it asks the person to sign in; with no browser on the server
+   it shows a web address to open on the PC; after signing in there, the page shows a code
+   to paste back into the SSH window.
+3. **A second SSH window for the person's own lines.** The first window is busy with
+   Claude Code, so the person opens another terminal on the PC, runs the same `ssh` line,
+   and pastes the `sudo` blocks there.
+4. **GitHub sign-in:** in `gh auth login` choose "Login with a web browser". No browser
+   opens on the server, so gh prints a one-time code and the address
+   `https://github.com/login/device`: the person copies the code, opens that address on the
+   PC and types it there. (This, like Claude Code's sign-in in 2, is the documented
+   behaviour; neither has been walked through on a server yet.)
+5. **Browser checks:** wherever `HANDOFF.md` or this guide says to open
+   `http://localhost/`, the person opens `http://<server address>/` on the PC instead (for
+   example `http://192.168.1.50/`), and later the hub's name (`http://hub.internal/`, or
+   `https://hub.internal/` once HTTPS is on). If the page does not load, the server's
+   firewall may be on: see step 4 of "A server other people use".
 
 ## 1. Install the packages
 
@@ -36,9 +66,13 @@ to lose.
 
 ## 3. Point Apache at the clone
 
-Create `/etc/apache2/sites-available/hub.conf` (for example with `sudo nano`):
+The person pastes this whole block into their terminal. It writes the hub's Apache
+settings to `/etc/apache2/sites-available/hub.conf`: `sudo tee` writes a file that only
+the administrator may change, and every line up to `EOF` is the file's text, so paste the
+block in one go.
 
-```apache
+```bash
+sudo tee /etc/apache2/sites-available/hub.conf >/dev/null <<'EOF'
 <VirtualHost *:80>
     ServerName localhost
     DocumentRoot /var/www/hub
@@ -55,6 +89,7 @@ Create `/etc/apache2/sites-available/hub.conf` (for example with `sudo nano`):
     ErrorLog ${APACHE_LOG_DIR}/hub-error.log
     CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
 </VirtualHost>
+EOF
 ```
 
 (`-Indexes` stops Apache listing a folder's files. `AllowOverride All` is what makes the
@@ -71,7 +106,9 @@ sudo apache2ctl configtest
 sudo systemctl restart apache2
 ```
 
-`configtest` must print `Syntax OK`.
+`configtest` must print `Syntax OK`. It may also print a line starting `AH00558:` that
+says Apache "could not reliably determine the server's fully qualified domain name": that
+line is harmless (Apache has no name for the whole machine, and the hub does not need one).
 
 ## 4. Folder permissions
 
@@ -87,19 +124,42 @@ chmod 775 uploads
 ```
 
 Once step 3 of `HANDOFF.md` has created `includes/secrets.php`, let only you and Apache
-read it:
+read it. These are **the permission lines**:
 
 ```bash
+cd /var/www/hub
+sudo chgrp www-data includes && sudo chmod g+s includes
 sudo chgrp www-data includes/secrets.php
 chmod 640 includes/secrets.php
 ```
 
+- The first permission line gives the `includes/` folder the web server's group, and new
+  files in `includes/` get that group automatically, so a rewritten `secrets.php` keeps it.
+- The second gives `secrets.php` itself to the web server's group, so Apache can read it.
+- The third lets you change the file and Apache read it, and shuts every other account out.
+
+`php bin/doctor.php` then shows `[ok] secrets.php readable by the web server`. After any
+edit of `secrets.php`, run the permission lines again: some editors save it as a new file
+that the web server cannot read, or that every account can read. If the web server cannot
+read it, every page says "Database not reachable" while doctor still connects, and
+doctor's last line says `[WARN] secrets.php readable by the web server`.
+
 ## 5. Time zone (optional)
 
 The hub reads its time zone from `APP_TZ` in `includes/secrets.php`. For other PHP scripts,
-also set `date.timezone = America/New_York` (your zone) in
-`/etc/php/8.3/apache2/php.ini` and `/etc/php/8.3/cli/php.ini`, then
-`sudo systemctl restart apache2`.
+also set it in PHP's own settings files, `/etc/php/8.3/apache2/php.ini` and
+`/etc/php/8.3/cli/php.ini`. In both the line is already there but switched off, as
+`;date.timezone =` (the `;` makes it a comment). This block switches it on with the time
+zone for the city from step 1 of `HANDOFF.md` (Claude puts it in place of
+`America/New_York`) and restarts Apache:
+
+```bash
+sudo sed -i 's|^;\?date\.timezone =.*|date.timezone = America/New_York|' /etc/php/8.3/apache2/php.ini /etc/php/8.3/cli/php.ini
+sudo systemctl restart apache2
+```
+
+(`sed -i` changes a line in place.) Check: `grep ^date.timezone /etc/php/8.3/apache2/php.ini /etc/php/8.3/cli/php.ini`
+prints the zone once for each file.
 
 ## 6. Check
 
@@ -121,15 +181,28 @@ system, so the hub is there after a reboot.
 
 Do these things differently from a shared server:
 
-1. **Listen only on this computer.** In `/etc/apache2/ports.conf` change `Listen 80` to
-   `Listen 127.0.0.1:80`, then `sudo systemctl restart apache2`. Nothing else on the
-   network can reach the hub, `ufw` needs no rule, and the "A server other people use"
-   section does not apply. Undo this when the hub moves to a server (next section), or
-   when the person wants to show it on another computer (the quick form at the start of
-   "A server other people use").
-2. **If port 80 is taken** (`sudo ss -ltnp | grep :80` shows another program), use
-   `Listen 127.0.0.1:8080` and open `http://localhost:8080/`. The hub does not care which
-   port it runs on.
+1. **Listen only on this computer.** The person runs this block; it changes `Listen 80` to
+   `Listen 127.0.0.1:80` in `/etc/apache2/ports.conf` and restarts Apache:
+
+   ```bash
+   sudo sed -i 's/^Listen 80$/Listen 127.0.0.1:80/' /etc/apache2/ports.conf
+   sudo systemctl restart apache2
+   ```
+
+   Nothing else on the network can reach the hub, `ufw` needs no rule, and the "A server
+   other people use" section does not apply. Undo this when the hub moves to a server
+   (next section), or when the person wants to show it on another computer (the quick
+   form at the start of "A server other people use").
+2. **If port 80 is taken** (`sudo ss -ltnp | grep :80` shows another program), move the
+   hub to port 8080. Both files name the port, so this block changes both:
+
+   ```bash
+   sudo sed -i 's/^Listen \(127\.0\.0\.1:\)\?80$/Listen 127.0.0.1:8080/' /etc/apache2/ports.conf
+   sudo sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/hub.conf
+   sudo systemctl restart apache2
+   ```
+
+   Then open `http://localhost:8080/`. The hub does not care which port it runs on.
 3. **WSL 2:** open `http://localhost/` in the Windows browser; WSL forwards localhost
    automatically. The clone can live in the WSL file system (`/var/www/hub`), where it is
    much faster than under `/mnt/c/`.
@@ -149,7 +222,7 @@ server on the network. Nothing is lost:
    there (sections 1 to 6 above, then "A server other people use"). Leave `Listen 80`
    as it is on the server.
 2. Copy `includes/secrets.php` across by hand (`scp`, or a USB stick; it holds passwords
-   and is never in git), set `APP_URL` in it to the server's name, and redo the two
+   and is never in git), set `APP_URL` in it to the server's name, and then run the
    permission lines from section 4.
 3. Copy the database: on the dev box `mysqldump -u hub -p --result-file=hub.sql hub`; on the
    server, after step 3 of `HANDOFF.md` has created the empty `hub` database,
@@ -181,11 +254,21 @@ Then set `'HUB_BASE' => '/hub'` in `includes/secrets.php`. The address becomes
 **The quick form: the address only.** To let another computer open the hub (for example,
 to show it to a colleague), three things are enough: on a dev box change
 `Listen 127.0.0.1:80` back to `Listen 80` in `/etc/apache2/ports.conf`, open the firewall
-as in step 4 below, and `sudo systemctl restart apache2`. The other person then opens
-`http://<address>/` with the address from step 1, for example `http://192.168.1.50/` (a
-laptop's address can change from day to day; run `ip -4 addr` again if it stops
-answering). Steps 2 and 3, a name and the DNS record or hosts-file lines behind it, are
-for when several people will use the hub. Passwords then cross the network unencrypted:
+as in step 4 below, and restart Apache. On a dev box the person runs:
+
+```bash
+sudo sed -i 's/^Listen 127\.0\.0\.1:80$/Listen 80/' /etc/apache2/ports.conf
+sudo systemctl restart apache2
+```
+
+If the hub was moved to port 8080, use
+`sudo sed -i 's/^Listen 127\.0\.0\.1:8080$/Listen 8080/' /etc/apache2/ports.conf` instead,
+and the other person opens `http://<address>:8080/`.
+
+The other person then opens `http://<address>/` with the address from step 1, for example
+`http://192.168.1.50/` (a laptop's address can change from day to day; run `ip -4 addr`
+again if it stops answering). Steps 2 and 3, a name and the DNS record or hosts-file lines
+behind it, are for when several people will use the hub. Passwords then cross the network unencrypted:
 fine for a look, not for daily use (step 7 of `HANDOFF.md` says when to add a name and
 HTTPS).
 
@@ -193,11 +276,22 @@ The full setup gives the hub a name people can remember:
 
 1. Find the server's address: `ip -4 addr` (for example `192.168.1.50`).
 2. Pick a name, for example `hub.internal` (`.internal` is reserved for private networks;
-   avoid `.local`), and set `ServerName hub.internal` in `hub.conf`.
+   avoid `.local`), and put it in `hub.conf` in place of `localhost`. The person runs:
+
+   ```bash
+   sudo sed -i 's/ServerName localhost/ServerName hub.internal/' /etc/apache2/sites-available/hub.conf
+   ```
+
 3. Make the name point at the server: a record on the company DNS server, or on **each**
-   computer a hosts-file line `192.168.1.50   hub.internal` (Windows:
-   `C:\Windows\System32\drivers\etc\hosts`, edited in Notepad run as administrator;
-   Linux and macOS: `/etc/hosts`).
+   computer, the server included, a hosts-file line with the address from 1. On Linux and
+   macOS the person runs this (Claude puts in the real address):
+
+   ```bash
+   echo "192.168.1.50   hub.internal" | sudo tee -a /etc/hosts
+   ```
+
+   On Windows, add the line `192.168.1.50   hub.internal` to
+   `C:\Windows\System32\drivers\etc\hosts`, edited in Notepad run as administrator.
 4. If the firewall is on (`sudo ufw status` says "active"): `sudo ufw allow 'Apache Full'`.
 5. `sudo systemctl reload apache2`, then open `http://hub.internal/` from another computer.
 
@@ -226,47 +320,119 @@ section above (here `hub.internal`).
 
    ```bash
    sudo mkdir -p /etc/ssl/hub
-   sudo openssl req -x509 -nodes -days 825 -newkey rsa:2048 -keyout /etc/ssl/hub/hub.key -out /etc/ssl/hub/hub.crt -subj "/CN=hub.internal" -addext "subjectAltName=DNS:hub.internal" -addext "extendedKeyUsage=serverAuth"
+   sudo openssl req -x509 -nodes -days 825 -newkey rsa:2048 -keyout /etc/ssl/hub/hub.key -out /etc/ssl/hub/hub.crt -subj "/CN=hub.internal" -addext "subjectAltName=DNS:hub.internal" -addext "extendedKeyUsage=serverAuth" -addext "basicConstraints=critical,CA:FALSE"
    sudo chmod 600 /etc/ssl/hub/hub.key
    ```
 
    Browsers ignore the plain name (`CN`) and check `subjectAltName`, so keep that part.
+   `CA:FALSE` marks it as a site certificate: without it OpenSSL makes a certificate
+   authority (CA) certificate, which Apache warns about at every start and Firefox refuses
+   to accept for a site.
 2. **Switch on SSL:** `sudo a2enmod ssl`.
-3. **Add the HTTPS site** to the end of `/etc/apache2/sites-available/hub.conf`:
+3. **Add the HTTPS site.** This block rewrites `/etc/apache2/sites-available/hub.conf`
+   whole: the plain-HTTP site as before (with the name), then the new HTTPS site. Writing
+   the whole file means pasting it twice does no harm.
 
-   ```apache
-   <VirtualHost *:443>
-       ServerName hub.internal
-       DocumentRoot /var/www/hub
+```bash
+sudo tee /etc/apache2/sites-available/hub.conf >/dev/null <<'EOF'
+<VirtualHost *:80>
+    ServerName hub.internal
+    DocumentRoot /var/www/hub
 
-       SSLEngine on
-       SSLCertificateFile /etc/ssl/hub/hub.crt
-       SSLCertificateKeyFile /etc/ssl/hub/hub.key
+    <Directory /var/www/hub>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
 
-       <Directory /var/www/hub>
-           Options -Indexes +FollowSymLinks
-           AllowOverride All
-           Require all granted
-       </Directory>
+    # Never serve the git history
+    RedirectMatch 404 "/\.git(/|$)"
 
-       RedirectMatch 404 "/\.git(/|$)"
-       ErrorLog ${APACHE_LOG_DIR}/hub-error.log
-       CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
-   </VirtualHost>
+    ErrorLog ${APACHE_LOG_DIR}/hub-error.log
+    CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName hub.internal
+    DocumentRoot /var/www/hub
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/hub/hub.crt
+    SSLCertificateKeyFile /etc/ssl/hub/hub.key
+
+    <Directory /var/www/hub>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    RedirectMatch 404 "/\.git(/|$)"
+    ErrorLog ${APACHE_LOG_DIR}/hub-error.log
+    CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
+</VirtualHost>
+EOF
+```
+
+4. **Send plain-HTTP visitors to HTTPS** (optional). This block rewrites `hub.conf` whole
+   once more: the plain-HTTP site becomes a single redirect to the HTTPS address, and the
+   HTTPS site stays exactly as in 3.
+
+```bash
+sudo tee /etc/apache2/sites-available/hub.conf >/dev/null <<'EOF'
+<VirtualHost *:80>
+    ServerName hub.internal
+    Redirect permanent / https://hub.internal/
+
+    ErrorLog ${APACHE_LOG_DIR}/hub-error.log
+    CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName hub.internal
+    DocumentRoot /var/www/hub
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/hub/hub.crt
+    SSLCertificateKeyFile /etc/ssl/hub/hub.key
+
+    <Directory /var/www/hub>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    RedirectMatch 404 "/\.git(/|$)"
+    ErrorLog ${APACHE_LOG_DIR}/hub-error.log
+    CustomLog ${APACHE_LOG_DIR}/hub-access.log combined
+</VirtualHost>
+EOF
+```
+
+Once the redirect is on, every computer needs the name (the DNS record or a hosts line,
+step 3 of "A server other people use"): opening the hub by its address alone stops
+working, and `https://<address>/` fails the certificate's name check. That includes the
+server itself, where `http://localhost/` now redirects too: if
+`grep hub.internal /etc/hosts` prints nothing there, run the `echo` line from that step 3
+on the server.
+
+5. **Check and restart:**
+
+   ```bash
+   sudo apache2ctl configtest
+   sudo systemctl restart apache2
    ```
 
-4. **Send plain-HTTP visitors to HTTPS** (optional): in the `<VirtualHost *:80>` block,
-   replace the `DocumentRoot` line with `Redirect permanent / https://hub.internal/`.
-   Once this redirect is on, `http://localhost/` on the server redirects too, so the server
-   itself needs the `hub.internal` line in its own `/etc/hosts` as well.
-5. **Check and restart:** `sudo apache2ctl configtest`, then `sudo systemctl restart apache2`.
 6. **Trust the certificate on each computer**, or every browser shows a warning. Copy
    `/etc/ssl/hub/hub.crt` to it. Windows: double-click it → Install Certificate → Local
    Machine → "Place all certificates in the following store" → Trusted Root Certification
    Authorities → Finish. Ubuntu:
    `sudo cp hub.crt /usr/local/share/ca-certificates/hub.crt && sudo update-ca-certificates`.
 7. Set `'APP_URL' => 'https://hub.internal'` in `includes/secrets.php`, so e-mailed links
-   use the HTTPS address.
+   use the HTTPS address. After any edit of `secrets.php`, run the permission lines again
+   (section 4): some editors save it as a new file that the web server cannot read, or
+   that every account can read. If the web server cannot read it, every page says
+   "Database not reachable" while doctor still connects, and doctor's last line says
+   `[WARN] secrets.php readable by the web server`.
 
 Renew the certificate (repeat 1, 5 and 6) before it expires in about two years.
 
@@ -279,5 +445,6 @@ Renew the certificate (repeat 1, 5 and 6) before it expires in about two years.
 | doctor or the card says an extension is missing | Install the matching `php8.3-…` package, then `sudo systemctl restart apache2`. |
 | "Access denied for user 'hub'@'127.0.0.1'" | Set `'DB_HOST' => 'localhost'` in `includes/secrets.php` (PHP then uses the local socket), or create the same user for that address: `CREATE USER 'hub'@'127.0.0.1' IDENTIFIED BY '…'; GRANT ALL ON hub.* TO 'hub'@'127.0.0.1';` |
 | `uploads/ writable` fails | Repeat section 4. |
+| The browser card says `(using password: NO)` after `Access denied for user 'hub'@'localhost'`, while `php bin/doctor.php` says `[ok]` for the database | Apache cannot read `includes/secrets.php` (doctor's `secrets.php readable by the web server` line says `[WARN]`). Run the permission lines from section 4 again. The Apache error log, `/var/log/apache2/hub-error.log`, shows `Permission denied` for `secrets.php`. |
 | A card titled "Base path mismatch" | `HUB_BASE` in `includes/secrets.php` is not the folder the hub is served from: `''` for the web root, `'/hub'` for the sub-folder setup. |
 | A page works on Windows but "file not found" on Linux | Linux file names are case-sensitive: `Reports/Sales.php` and `reports/sales.php` are different files. Match the case in includes and menu addresses. |

@@ -22,6 +22,11 @@ if (PHP_SAPI === 'cli') {
         echo ($r['ok'] ? '[ok]' : '[FAIL]') . " {$r['name']} - {$r['detail']}\n";
         $failed = $failed || !$r['ok'];
     }
+    // A warning, not a failure: the web page shows the same problem as "Database not reachable".
+    $s = doctor_secrets_check(doctor_secrets_file());
+    if ($s !== null) {
+        echo ($s['ok'] ? '[ok]' : '[WARN]') . " {$s['name']} - {$s['detail']}\n";
+    }
     exit($failed ? 1 : 0);
 }
 

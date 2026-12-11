@@ -25,7 +25,8 @@ and help them add their first real page. They read and click; you do the typing.
   keep working when the internet is down.
 - **Commit and push after each milestone** and whenever the person says something works.
   Use a one-line message such as `handoff step 5: branding`. If `git status` shows nothing
-  to commit (steps 0–4 change only ignored files), say so and move on.
+  to commit (steps 0–4, and on Linux step 7, often change only ignored or system files),
+  say so and move on.
 - **Explain each git command in one plain line the first time** you use it, for example:
   "`git status` shows which files changed since the last save."
 - **This hub is for an internal network** (a company LAN or one person's computer). Say so
@@ -57,7 +58,8 @@ and help them add their first real page. They read and click; you do the typing.
   browser and tell you where it was saved (usually the Downloads folder).
 - **Resuming in a new session:** read this file, then run `git log --oneline -10` and
   `php bin/doctor.php`, ask the person what the browser shows at the hub's address (or
-  fetch it with `curl -s http://localhost/`; on Windows type `curl.exe`, because in
+  fetch it with `curl -sL http://localhost/`, or with the hub's HTTPS name once HTTPS is
+  on, such as `curl -sL https://hub.internal/`; on Windows type `curl.exe`, because in
   PowerShell 5.1 plain `curl` is a different command), and work out which step is next.
   Ask the person before redoing anything.
 
@@ -67,7 +69,8 @@ and help them add their first real page. They read and click; you do the typing.
 
 Follow [docs/git-basics.md](docs/git-basics.md). In short:
 
-1. The person, in their browser: sign in to GitHub (or create a free account), open the
+1. The person, in their browser: sign in to GitHub (or create a free account: item 1 of
+   [docs/git-basics.md](docs/git-basics.md) says how, in six lines), open the
    hub-starter template page they were given, click **Use this template → Create a new
    repository**, choose **Private**, give it a name (for example `hub`), and click
    **Create repository**. Ask them for the `owner/name` it shows.
@@ -84,7 +87,9 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
    `.\Git-<ver>-64-bit.exe /VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES` and
    `msiexec /i gh_<ver>_windows_amd64.msi /qn /norestart`. PowerShell returns before they
    finish: give them about a minute before checking.
-   Ubuntu: `sudo apt install git gh` (the person runs it: `sudo` asks for their password).
+   Ubuntu: `sudo apt update && sudo apt install -y git gh` (the person runs it: `sudo` asks
+   for their password; `apt update` refreshes the package list first, and `-y` answers
+   apt's "Do you want to continue?" with yes).
 3. The person runs `gh auth login` in their own terminal and answers: GitHub.com, HTTPS,
    "Yes" to authenticate Git, "Login with a web browser".
 4. Set the name and e-mail that label each saved change (ask them which to use):
@@ -101,7 +106,10 @@ Follow [docs/git-basics.md](docs/git-basics.md). In short:
      runs this line), then `gh repo clone owner/name /var/www/hub`
 6. If this session was started in a different folder, ask the person to close Claude Code,
    open it again inside the clone folder (`cd C:/hub` or `cd /var/www/hub`, then
-   `claude`), and say: "Continue HANDOFF.md from step 1."
+   `claude`), and say: "Continue HANDOFF.md from step 1." On a server without a screen
+   (Ubuntu Server), Claude Code runs on the server in an SSH window from the person's PC:
+   see the install guide's
+   ["A server without a screen"](docs/install-linux.md#a-server-without-a-screen).
 
 You can usually tell the operating system yourself; confirm it in step 1.
 
@@ -114,8 +122,9 @@ marked Private.
 Ask these in **one** message:
 
 1. Which operating system is this: Windows or Linux (Ubuntu)?
-2. What is the company name, and the company website address? ("none" is fine.) The name
-   goes on every page; the website is where you will look for the logo and colours.
+2. What is the company name, the company website address ("none" is fine), and the city
+   the hub runs in? The name goes on every page; the website is where you will look for
+   the logo and colours; the city sets the hub's time zone.
 3. Is this your own computer for trying things out (a dev box), or a server that other
    people will open from their computers?
 4. Which ERP or business system holds your orders, inventory and production (the name on
@@ -134,6 +143,13 @@ computer as the dev box" section), and can move to a server later without losing
 (the guide's "Moving to a server later" section). Tell the person that: many people build
 on their own machine first and move the hub when others want it.
 
+A shared server running Ubuntu Server has no screen: the person works on it over SSH from
+their PC, this session runs on the server, and every "open `http://localhost/`" checkpoint
+is done from the PC at the server's address (later at the hub's name). The install guide's
+["A server without a screen"](docs/install-linux.md#a-server-without-a-screen) says how.
+If this session is running on the PC instead, move it to the server and redo step 0 there
+before step 2.
+
 When the person wants to show the hub to someone on another computer, switch the dev box
 to the install guide's "A server other people use" setup; its first paragraph, the quick
 form, is enough. The other person then simply types the dev box's address, for example
@@ -149,7 +165,8 @@ web API, and whether that usually costs anything), and the "Questions for IT" li
 section 2 with the card's details filled in, ready to send. Say: "Everything the hub does
 with your ERP is read-only. Send this to whoever looks after the system now; the answer
 can take days and we do not need it until step 8." If they said "don't know" to the ERP
-name, the first question for IT is simply what the system and its database are.
+name, the list's first question (what the system and its database are) is the one that
+matters most.
 
 **Checkpoint:** you have repeated the four answers back in one line, the person has said
 they are right, and they have the IT questions to send.
@@ -174,7 +191,8 @@ for the PHP version, the four extensions and `uploads/ writable`; the only `[FAI
 `Database - no connection: …` (with the reason after it). (The table checks appear once it
 can connect.) On Windows that reason is `The server requested authentication method
 unknown to the client [auth_gssapi_client]` or "Access denied": both are expected here,
-because the hub's database user does not exist until step 3.
+because the hub's database user does not exist until step 3. On Linux it is
+`Access denied for user 'hub'@'localhost'`.
 
 ## Step 3 — Create the database and connect the hub to it
 
@@ -184,13 +202,18 @@ because the hub's database user does not exist until step 3.
    `cp includes/secrets.example.php includes/secrets.php` (works in PowerShell and bash).
    In `includes/secrets.php` set:
    - `APP_NAME` — the company name plus "Hub", or what the person prefers;
-   - `APP_TZ` — ask their city and use the time-zone name PHP knows, such as
+   - `APP_TZ` — the zone from step 1: the time-zone name PHP knows for their city, such as
      `America/New_York` or `Europe/London`;
    - `DB_PASS` — the password from line 1; leave `DB_HOST`, `DB_USER` (`hub`) and
      `DB_NAME` (`hub`) as they are;
    - `HUB_BASE` — leave `''` unless the install guide set the hub up in a sub-folder
      (then `'/hub'`).
-   On Linux also run the two `secrets.php` permission lines from the install guide.
+   On Linux also run the permission lines from the install guide
+   ([section 4](docs/install-linux.md#4-folder-permissions)). After any edit of
+   `secrets.php`, run the permission lines again: some editors save it as a new file that
+   the web server cannot read, or that every account can read. If the web server cannot
+   read it, every page says "Database not reachable" while doctor still connects, and
+   doctor's last line says `[WARN] secrets.php readable by the web server`.
 3. Create the database, its user and the tables. This needs the database's
    administrator ("root") account, so **the person runs it**:
    - Windows: `mysql -u root -p` (it asks for the root password set when installing
@@ -290,10 +313,11 @@ where its colour comes from).
      lighter), `--ds-accent-soft` (a very pale tint), and the rail colours
      `--ds-rail-bg` (a very dark shade of the brand colour), `--ds-rail-fg`,
      `--ds-rail-fg-strong`, `--ds-rail-active-bg`, `--ds-rail-active-fg`,
-     `--ds-rail-border`, `--ds-rail-group`;
+     `--ds-rail-border`, `--ds-rail-group`, and `--ds-rail-mark-bg` (the square behind
+     the rail mark: a pale tint of the brand colour);
    - dark block: a lighter `--ds-accent` and `--ds-accent-hover` that read on a dark
      background, a very dark `--ds-accent-soft`, and `--ds-rail-bg`, `--ds-rail-active-bg`,
-     `--ds-rail-border`.
+     `--ds-rail-border`, and `--ds-rail-mark-bg` (a dark tint of the brand colour).
    Leave `--ds-accent-fg` and the fonts (`--ds-font-head`, `--ds-font-sans`,
    `--ds-font-mono`) alone unless asked. For a complete look, also set the colour in the
    three places `header.php` names it: `<meta name="theme-color">`, the Tailwind `primary`
@@ -356,7 +380,8 @@ opened to other machines.
 
 - [ ] **Database password:** `DB_PASS` in `includes/secrets.php` is the long random one
       from step 3, never `change-me`, and the MariaDB root password is known only to the
-      owner.
+      owner. Linux: root has no password; whoever has `sudo` on the machine is the
+      database administrator, so keep `sudo` to the owner (and IT).
 - [ ] **Windows, shared server only: only the right accounts can change the hub's files.**
       In an administrator PowerShell:
       `$o = (Get-Acl C:\hub).Owner; icacls C:\hub /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "${o}:(OI)(CI)M"`
@@ -368,9 +393,10 @@ opened to other machines.
       here and in the next item. Why: otherwise any account that signs in to this computer
       can create files under a folder made at the top of `C:`, and Apache runs that code
       with system rights. A dev box does not need this.
-- [ ] **`secrets.php` is not readable by everyone.** Linux:
-      `sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php`.
-      Windows (shared server): in an administrator PowerShell in the clone folder,
+- [ ] **`secrets.php` is not readable by everyone.** Linux: the permission lines from
+      step 3 ([install guide section 4](docs/install-linux.md#4-folder-permissions));
+      afterwards `ls -l includes/secrets.php` starts with `-rw-r-----` and names
+      `www-data`. Windows (shared server): in an administrator PowerShell in the clone folder,
       `$o = (Get-Acl C:\hub).Owner; icacls includes\secrets.php /inheritance:r /grant:r "Administrators:F" "SYSTEM:R" "${o}:F"`
       (the same owner as in the item above).
 - [ ] **HTTPS if the server is shared**, so passwords do not cross the network in plain
@@ -382,20 +408,35 @@ opened to other machines.
       install guide's "A server other people use", steps 2–3) and turn on HTTPS, because
       the HTTPS section needs a name. Until then, say this sentence to the person, as
       written: "Right now passwords cross the office network unencrypted; fine for a look,
-      not for daily use."
+      not for daily use." Once the HTTPS section's redirect is on, every computer needs
+      the name (a DNS record or a hosts line): opening the hub by its address alone stops
+      working, and `https://<address>/` fails the certificate's name check.
 - [ ] **`APP_URL`** in `includes/secrets.php` (for example `'https://hub.internal'`) when
       the hub sits behind a proxy, or when password-reset and welcome e-mails must carry a
       fixed address. It also stops a forged address from steering reset links elsewhere.
+      Linux: after any edit of `secrets.php`, run the permission lines again (step 3):
+      some editors save it as a new file that the web server cannot read, or that every
+      account can read. If the web server cannot read it, every page says "Database not
+      reachable" while doctor still connects, and doctor's last line says
+      `[WARN] secrets.php readable by the web server`.
 - [ ] **No test files left:** delete any `phpinfo()` page or scratch script made while
       installing. `git status` lists files that are new.
-- [ ] **Error details off on a shared server:** in `php.ini` set `display_errors = Off`,
-      then restart Apache.
+- [ ] **Error details off on a shared server.** Ubuntu: already off; check with
+      `grep ^display_errors /etc/php/8.3/apache2/php.ini`, which prints
+      `display_errors = Off`. If it says `On`, the person runs
+      `sudo sed -i 's/^display_errors = On/display_errors = Off/' /etc/php/8.3/apache2/php.ini && sudo systemctl restart apache2`.
+      Windows: in `php.ini` set `display_errors = Off`, then restart Apache.
 - [ ] **Private folders are hidden:** `http://<server>/.git/config`, `http://<server>/tests/`
       and `http://<server>/vendor/` all answer 404 (the install guide's `RedirectMatch` line
       and the kit's `.htaccess`, which needs `AllowOverride All` and mod_rewrite).
 - [ ] **E-mail (optional):** password-reset and welcome e-mails stay off until the `SMTP`
       block in `includes/secrets.php` is filled in. Without it, the Users page shows a new
       user's temporary password (or a reset one) on screen for the administrator to pass on.
+      Linux: after any edit of `secrets.php`, run the permission lines again (step 3):
+      some editors save it as a new file that the web server cannot read, or that every
+      account can read. If the web server cannot read it, every page says "Database not
+      reachable" while doctor still connects, and doctor's last line says
+      `[WARN] secrets.php readable by the web server`.
 - [ ] **Backups:** GitHub keeps the code, not the data. Back up the database on a
       schedule, for example `mysqldump -u hub -p --result-file=<backup folder>/hub.sql hub`
       (works on both systems; in PowerShell a `>` would garble the file), to a place outside
@@ -410,8 +451,8 @@ network. Do not expose it to the internet without a separate hardening pass."
 
 **Checkpoint:** every box is ticked and the person agrees; `/.git/config`, `/tests/` and
 `/vendor/` on the server give "Not Found"; for a shared server, another computer on the
-network opens the hub at its name (with a padlock if HTTPS is on). Commit and push
-(`handoff step 7: checklist`).
+network opens the hub at its name (with a padlock if HTTPS is on). Commit and push if
+anything changed (`handoff step 7: checklist`).
 
 ## From here on — menus, people, and asking for pages
 

@@ -69,6 +69,51 @@ final class DoctorTest extends TestCase
         $this->assertStringContainsString('fix HUB_BASE in includes/secrets.php', doctor_base_detail('/hub', '/bin/doctor.php'));
     }
 
+    public function test_secrets_check_is_skipped_on_windows(): void
+    {
+        $this->assertNull(doctor_secrets_check(__FILE__, 'Windows'));
+    }
+
+    public function test_secrets_check_is_skipped_before_secrets_php_exists(): void
+    {
+        $this->assertNull(doctor_secrets_check(__DIR__ . '/no-such-secrets.php', 'Linux'));
+    }
+
+    public function test_secrets_verdict_by_group_and_mode(): void
+    {
+        $this->assertTrue(doctor_secrets_verdict('www-data', 0100640)['ok']);
+        $this->assertTrue(doctor_secrets_verdict('apache', 0100640)['ok']);
+        $this->assertTrue(doctor_secrets_verdict('owner', 0100644)['ok'], 'readable by every account');
+        $this->assertFalse(doctor_secrets_verdict('owner', 0100640)['ok'], "the editor's own group");
+        $this->assertFalse(doctor_secrets_verdict('www-data', 0100600)['ok'], 'the right group, but the group cannot read');
+        $warn = doctor_secrets_verdict('owner', 0100640);
+        $this->assertSame('secrets.php readable by the web server', $warn['name']);
+        $this->assertStringContainsString('group owner, mode 640', $warn['detail']);
+        $this->assertStringContainsString('sudo chgrp www-data includes/secrets.php && chmod 640 includes/secrets.php', $warn['detail']);
+    }
+
+    public function test_a_secrets_file_outside_the_web_server_group_warns(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sec');
+        try {
+            chmod($file, 0640);
+            $check = doctor_secrets_check($file);
+            if (PHP_OS_FAMILY === 'Windows') {
+                $this->assertNull($check, 'Windows has no file groups: the check is skipped');
+                return;
+            }
+            $group = function_exists('posix_getgrgid') ? (posix_getgrgid(filegroup($file))['name'] ?? '') : '';
+            if (in_array($group, ['www-data', 'apache'], true)) {
+                $this->markTestSkipped('the test runs in the web server group');
+            }
+            $this->assertNotNull($check);
+            $this->assertFalse($check['ok']);
+            $this->assertStringContainsString('sudo chgrp www-data includes/secrets.php', $check['detail']);
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function test_core_checks_present(): void
     {
         $names = array_column(doctor_checks(null), 'name');

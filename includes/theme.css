@@ -16,6 +16,7 @@ html[data-ui="v2"]{
   --ds-rail-bg:#0b2a39; --ds-rail-fg:#7b9dad; --ds-rail-fg-strong:#eaf2f6;
   --ds-rail-active-bg:rgba(26,110,140,.26); --ds-rail-active-fg:#ffffff;
   --ds-rail-border:#1c475c; --ds-rail-group:#5e8295;
+  --ds-rail-mark-bg:#e1ecf0; /* the square behind the rail mark: a pale tint of the accent */
   --go-fg:#136b34;  --go-bg:#e6f6ec;  --go-bd:#3fa468;
   --risk-fg:#8a5300;--risk-bg:#fff3df;--risk-bd:#e3a13a;
   --block-fg:#b3261e;--block-bg:#fdecea;--block-bd:#dd564c;
@@ -41,6 +42,7 @@ html[data-ui="v2"][data-theme="dark"]{
   --ds-text:#dce7ec; --ds-text-muted:#93a8b2; --ds-text-faint:#6a7e89;
   --ds-accent:#3e9cbe; --ds-accent-hover:#58b2d2; --ds-accent-fg:#07151b; --ds-accent-soft:#122a37;
   --ds-rail-bg:#0a232f; --ds-rail-active-bg:rgba(62,156,190,.22); --ds-rail-border:#163a4c;
+  --ds-rail-mark-bg:#103240; /* a dark tint of the accent */
   --go-fg:#74e09a;  --go-bg:#0f2a19;  --go-bd:#2f6b46;
   --risk-fg:#ffce7a;--risk-bg:#36280d;--risk-bd:#7a5512;
   --block-fg:#ff8a80;--block-bg:#3a1411;--block-bd:#8a3b34;

@@ -7,7 +7,13 @@ happening.
 
 ## One-time setup
 
-1. **Make a GitHub account** at <https://github.com> (free).
+1. **Make a GitHub account** (free) if you do not have one. Go to <https://github.com>,
+   click **Sign up**, and enter an e-mail address you read, a password, and a username
+   (it becomes part of your repository's address, so something like your name or company
+   is fine). GitHub e-mails you a code to confirm the address; choose the **Free** plan.
+   Soon after, GitHub asks you to set up two-factor sign-in (a code from your phone):
+   do it when asked, with your phone's authenticator app or text messages. Your Claude
+   session cannot do this step for you, because it is your identity.
 2. **Make your own copy of the kit.** Open the hub-starter template page you were given,
    click **Use this template → Create a new repository**, set yourself as the owner, give
    it a name (for example `hub`), choose **Private**, and click **Create repository**.
@@ -16,13 +22,16 @@ happening.
 3. **Install Git** (the program that keeps the history):
    - Windows: <https://gitforwindows.org> (accept the defaults), or in PowerShell
      `winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements`;
-   - Ubuntu: `sudo apt install git`.
+   - Ubuntu: `sudo apt update && sudo apt install -y git gh` (this installs the GitHub
+     CLI of item 4 as well; `sudo` asks for your password).
 4. **Install the GitHub CLI** (`gh`, a command that talks to your GitHub account):
    - Windows: <https://cli.github.com>, or the same `winget` line with `--id GitHub.cli`;
-   - Ubuntu: `sudo apt install gh`.
+   - Ubuntu: the line in item 3 has already installed it.
 5. **Sign in once:** run `gh auth login` in a terminal and answer: GitHub.com, HTTPS,
    **Yes** to "Authenticate Git with your GitHub credentials", and "Login with a web
-   browser". It shows a code; paste it into the page that opens.
+   browser". It shows a code; paste it into the page that opens. On a server without a
+   screen no page opens: open <https://github.com/login/device> on your PC and type the
+   code there (see "A server without a screen" in the Linux install guide).
 6. **Tell git who you are** (it labels each saved change with this):
 
    ```
