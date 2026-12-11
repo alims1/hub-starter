@@ -26,15 +26,19 @@ Ubuntu Server has no desktop and no browser, so the person works on it from thei
    to the search path when you sign in.) Every command Claude runs then runs on the
    server. On its first start it asks the person to sign in; with no browser on the server
    it shows a web address to open on the PC; after signing in there, the page shows a code
-   to paste back into the SSH window.
+   to paste back into the SSH window. claude.ai may ask the person to log in again on that
+   page even if they are already signed in there; after that the page is titled
+   "Authentication code", and the long code goes into the "Paste code here" prompt in the
+   SSH window, then Enter, and Claude Code says "Login successful".
 3. **A second SSH window for the person's own lines.** The first window is busy with
    Claude Code, so the person opens another terminal on the PC, runs the same `ssh` line,
    and pastes the `sudo` blocks there.
 4. **GitHub sign-in:** in `gh auth login` choose "Login with a web browser". No browser
    opens on the server, so gh prints a one-time code and the address
    `https://github.com/login/device`: the person copies the code, opens that address on the
-   PC and types it there. (This, like Claude Code's sign-in in 2, is the documented
-   behaviour; neither has been walked through on a server yet.)
+   PC and types it there. After the code, GitHub may ask the person to confirm it is them
+   (with GitHub Mobile or their password) before it finishes; gh in the SSH window then
+   prints "Authentication complete".
 5. **Browser checks:** wherever `HANDOFF.md` or this guide says to open
    `http://localhost/`, the person opens `http://<server address>/` on the PC instead (for
    example `http://192.168.1.50/`), and later the hub's name (`http://hub.internal/`, or
